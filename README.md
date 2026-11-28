@@ -1,6 +1,6 @@
 # 💣 BOMBAZO! — la fiesta explosiva de los Frijolitos
 
-Party game de bombas online para **1 a 6 jugadores**, con salas privadas, bots, monstruos,
+Party game de bombas online para **1 a 8 jugadores**, con salas privadas, bots, monstruos,
 personalización y progreso. Original: personajes, mapas, monstruos y mecánicas propias.
 
 ## Arrancar en tu ordenador
@@ -32,6 +32,20 @@ node test/net.js
 levanta el servidor, conecta clientes WebSocket reales y comprueba que la predicción del cliente
 coincide con el servidor.
 
+## Límites del servidor
+
+Para no abusar del plan gratuito, el servidor tiene límites que se cambian con variables de entorno
+(en Render: tu servicio → **Environment**):
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `MAX_ROOMS` | 5 | Salas a la vez. Con el servidor lleno no se pueden crear más, pero sí unirse a las existentes |
+| `MAX_CONN_PER_IP` | 12 | Conexiones desde la misma IP (varios amigos en la misma casa comparten IP) |
+| `ROOM_IDLE_MIN` | 30 | Minutos sin actividad antes de cerrar una sala que no está jugando |
+
+La portada muestra cuántas salas hay en uso; `/status` lo devuelve en JSON y `/version` la build desplegada.
+Para la prueba de carga contra Render sube `MAX_ROOMS` y `MAX_CONN_PER_IP` temporalmente.
+
 ## Prueba de carga
 
 Simula salas llenas de jugadores contra un servidor real (local o Render) y mide cuándo empieza a sufrir:
@@ -40,7 +54,7 @@ Simula salas llenas de jugadores contra un servidor real (local o Render) y mide
 npm run load -- --url https://tu-juego.onrender.com
 ```
 
-Añade una sala de 6 jugadores falsos cada 30 s (hasta 10) y, en cada escalón, mide las actualizaciones por
+Añade una sala de jugadores falsos (6 por defecto, `--per 8` para salas de 8) cada 30 s (hasta 10) y, en cada escalón, mide las actualizaciones por
 segundo que llegan (deben ser 30), los tirones de más de 100 ms y el ping. Se para sola cuando el servidor
 deja de ir fluido. Opciones: `--max 10` (salas), `--step 30` (segundos por escalón), `--size big`.
 
@@ -96,7 +110,7 @@ El mando vibra con las explosiones cercanas, al coger objetos y al morir.
   trae al **Rey Petardo**. El fuego amigo existe.
 
 ### Tamaño del mapa
-- **Auto** (por defecto): 17×13 hasta 4 jugadores, **21×15 con 5 o 6**.
+- **Auto** (por defecto): 17×13 hasta 4 jugadores, **21×15 con 5 o 6 y 25×17 con 7 u 8**.
 - También se puede forzar Normal o Grande desde la sala.
 
 ### Dificultad y monstruos

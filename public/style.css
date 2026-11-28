@@ -442,3 +442,12 @@ h3 { font-size: 20px; }
 #ping.hidden { display: none; }
 body.reduce-motion .logo h1, body.reduce-motion .logo h1 span { animation: none; }
 .lobby-head .row-2 .btn { flex: none; white-space: nowrap; }
+
+/* ---------- Sala de 8 ---------- */
+.slots { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.slot { min-height: 138px; padding: 6px 4px 8px; }
+.slot-av { width: 62px; height: 62px; }
+.slot-name { font-size: 14px; }
+.slot-lvl { font-size: 10.5px; }
+@media (max-width: 1250px) { .slots { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 720px) { .slots { grid-template-columns: repeat(2, 1fr); } }

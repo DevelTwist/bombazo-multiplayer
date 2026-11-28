@@ -73,7 +73,7 @@ function localizeData() {
 
 // ---------- Inglés ----------
 const UI_EN = {
-  'home.tagline': 'The explosive party of the Beans · 1 to 6 players online',
+  'home.tagline': 'The explosive party of the Beans · 1 to 8 players online',
   'home.custom': '🎨 Customize',
   'home.name': 'Your name',
   'home.create': '🎉 Create room',
@@ -226,7 +226,12 @@ const EN = {
   '🤖 {name} se une a la fiesta': '🤖 {name} joins the party',
   '🤖 {name} ha sido desconectado': '🤖 {name} was unplugged',
   'No existe ninguna sala con ese código.': 'There’s no room with that code.',
-  'La sala está llena (máximo 6).': 'The room is full (6 max).',
+  'La sala está llena (máximo {n}).': 'The room is full ({n} max).',
+  'El servidor está lleno ({n} salas en uso). Prueba en un rato o únete a una sala que ya exista.': 'The server is full ({n} rooms in use). Try again in a bit or join an existing room.',
+  'Demasiadas conexiones desde tu red. Cierra alguna pestaña del juego.': 'Too many connections from your network. Close some game tabs.',
+  'La sala se cerró tras {n} minutos sin actividad.': 'The room was closed after {n} minutes of inactivity.',
+  '{r}/{m} salas en uso': '{r}/{m} rooms in use',
+  'extra grande': 'extra large',
   'Para jugar contra otros hacen falta al menos 2 jugadores. ¡Añade un bot!': 'You need at least 2 players to play against others. Add a bot!',
   'Con equipos hacen falta jugadores en al menos 2 equipos.': 'With teams you need players in at least 2 teams.',
   // resultados

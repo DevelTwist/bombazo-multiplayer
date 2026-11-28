@@ -29,10 +29,12 @@ export class Net {
       try { m = JSON.parse(ev.data); } catch { return; }
       this.onMessage(m);
     };
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       this.onStatus('offline');
       this.retry++;
-      setTimeout(() => this.connect(), Math.min(5000, 600 * this.retry));
+      // 1008 = el servidor nos ha cortado (demasiadas conexiones): esperar más antes de reintentar
+      const wait = ev.code === 1008 ? 20000 : Math.min(5000, 600 * this.retry);
+      setTimeout(() => this.connect(), wait);
     };
     ws.onerror = () => { /* onclose se encarga */ };
   }

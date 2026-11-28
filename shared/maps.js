@@ -237,6 +237,16 @@ export function parseMap(def, rand = Math.random, density = 0.72, size = 'normal
     const [a, b] = pairs[k];
     if (b !== undefined) { portals[a] = b; portals[b] = a; }
   }
+  // Salidas 7 y 8 (para salas de 8): en mitad de los laterales izquierdo y derecho,
+  // en la fila libre más cercana al centro
+  const mid = Math.floor(H / 2);
+  for (const x of [1, W - 2]) {
+    for (let d = 0; d < H / 2; d++) {
+      const y = [mid + d, mid - d].find((yy) => yy > 0 && yy < H - 1 && grid[yy * W + x] === 0 && floor[yy * W + x] === 0
+        && !spawns.some((sp) => sp.x === x && Math.abs(sp.y - yy) < 3));
+      if (y !== undefined) { spawns.push({ x, y }); noCrate.add(y * W + x); break; }
+    }
+  }
   // Zona segura alrededor de cada salida (la casilla y dos en cada dirección)
   for (const s of spawns) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {

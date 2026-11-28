@@ -9,3 +9,10 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
+    envVars:
+      - key: MAX_ROOMS
+        value: "5"
+      - key: MAX_CONN_PER_IP
+        value: "12"
+      - key: ROOM_IDLE_MIN
+        value: "30"

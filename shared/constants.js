@@ -2,7 +2,7 @@
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const TICK_MS = 1000 / TICK_RATE;
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 8;
 export const W = 17;
 export const H = 13;
 
@@ -96,7 +96,7 @@ export const MODES = {
 };
 
 // Colores de pintura por jugador en Pintabombas (sin equipos)
-export const PAINT_COLORS = ['#ff5c8a', '#4dabf7', '#51cf66', '#ffd43b', '#cc5de8', '#ff922b'];
+export const PAINT_COLORS = ['#ff5c8a', '#4dabf7', '#51cf66', '#ffd43b', '#cc5de8', '#ff922b', '#20c997', '#ffffff'];
 
 export const TEAMS = [
   { name: 'Rojo', color: '#ff5c5c' },

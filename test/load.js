@@ -8,6 +8,7 @@
 //   --max    máximo de salas (de 6 jugadores cada una). Por defecto 10
 //   --step   segundos por escalón antes de añadir otra sala. Por defecto 30
 //   --size   tamaño de mapa: auto | normal | big | xl. Por defecto big
+//   --per    jugadores por sala (2-8). Por defecto 6
 //
 // En cada escalón mide, desde estos clientes:
 //   - actualizaciones por segundo que llegan a cada jugador (el servidor envía 30/s)
@@ -26,7 +27,7 @@ const HTTP_URL = BASE.replace(/^ws/, 'http');
 const MAX_ROOMS = +args.max || 10;
 const STEP = (+args.step || 30) * 1000;
 const SIZE = args.size || 'big';
-const PER_ROOM = 6;
+const PER_ROOM = Math.max(2, Math.min(8, +args.per || 6));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (arr, p) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((s.length * p) / 100))]; };
@@ -74,6 +75,7 @@ class Bot {
     } else if (m.t === 'pong') {
       this.pings.push(performance.now() - m.ts);
     } else if (m.t === 'welcome') this.id = m.id;
+    else if (m.t === 'error') this.onError?.(m.msg.replace('{n}', m.p?.n ?? ''));
   }
 
   // entradas como un jugador: dirección que cambia a ratos y alguna bomba
@@ -98,9 +100,11 @@ class Bot {
 async function openRoom(n) {
   const host = new Bot(`Carga${n}-0`);
   await host.connect();
-  const code = await new Promise((resolve) => {
+  const code = await new Promise((resolve, reject) => {
     host.onRoom = (room) => resolve(room.code);
+    host.onError = (msg) => reject(new Error(msg));
     host.send({ t: 'create' });
+    setTimeout(() => reject(new Error('el servidor no respondió al crear la sala')), 10000);
   });
   host.send({ t: 'settings', s: { mode: 'versus', map: 'random', rounds: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: SIZE, roulette: 'on' } });
   const bots = [host];
@@ -144,7 +148,12 @@ async function main() {
   process.on('SIGINT', () => { console.log('\nInterrumpido.'); for (const b of all()) b.close(); process.exit(0); });
 
   for (let n = 1; n <= MAX_ROOMS; n++) {
-    try { rooms.push(await openRoom(n)); } catch (err) { console.log(`No se pudo abrir la sala ${n}: ${err.message}`); break; }
+    try { rooms.push(await openRoom(n)); } catch (err) {
+      console.log(`\nNo se pudo abrir la sala ${n}: ${err.message}`);
+      console.log('Si es por el límite de salas o de conexiones por IP, sube temporalmente en Render las variables');
+      console.log(`MAX_ROOMS y MAX_CONN_PER_IP (por ejemplo a ${MAX_ROOMS} y ${MAX_ROOMS * PER_ROOM + 5}) y vuelve a lanzar la prueba.`);
+      break;
+    }
     await sleep(3000); // dejar que arranque la cuenta atrás
     for (const b of all()) b.takeStats();
     await sleep(STEP);

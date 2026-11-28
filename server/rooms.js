@@ -29,10 +29,56 @@ function cleanLook(l) {
   return look;
 }
 
-export class RoomManager {
-  constructor() { this.rooms = new Map(); }
+// Límites para no abusar del servidor (se pueden cambiar con variables de entorno en Render)
+export const LIMITS = {
+  maxRooms: Number(process.env.MAX_ROOMS) || 5, // salas a la vez
+  perIp: Number(process.env.MAX_CONN_PER_IP) || 12, // conexiones desde la misma IP (amigos en la misma casa comparten IP)
+  idleMin: Number(process.env.ROOM_IDLE_MIN) || 30, // minutos sin actividad antes de cerrar una sala que no está jugando
+};
 
-  onConnection(ws) {
+export class RoomManager {
+  constructor() {
+    this.rooms = new Map();
+    this.ips = new Map();
+    this.sockets = 0;
+    setInterval(() => this.sweep(), 60000);
+  }
+
+  // Estado público para la portada
+  status() {
+    let players = 0;
+    for (const r of this.rooms.values()) players += r.humanCount();
+    return { rooms: this.rooms.size, maxRooms: LIMITS.maxRooms, players, online: this.sockets };
+  }
+
+  // Cierra las salas abandonadas (sin partida y sin actividad)
+  sweep() {
+    const limit = LIMITS.idleMin * 60000;
+    for (const r of [...this.rooms.values()]) {
+      if (r.game || Date.now() - r.lastActivity < limit) continue;
+      for (const m of [...r.members.values()]) {
+        if (m.bot) continue;
+        send(m.client.ws, { t: 'closed', msg: 'La sala se cerró tras {n} minutos sin actividad.', p: { n: LIMITS.idleMin } });
+        this.leave(m.client);
+      }
+      if (this.rooms.has(r.code)) { r.destroy(); this.rooms.delete(r.code); }
+    }
+  }
+
+  onConnection(ws, ip = '') {
+    const n = (this.ips.get(ip) || 0) + 1;
+    if (ip && n > LIMITS.perIp) {
+      send(ws, { t: 'error', msg: 'Demasiadas conexiones desde tu red. Cierra alguna pestaña del juego.' });
+      ws.close(1008, 'too many connections');
+      return;
+    }
+    this.ips.set(ip, n);
+    this.sockets++;
+    ws.on('close', () => {
+      this.sockets--;
+      const k = (this.ips.get(ip) || 1) - 1;
+      if (k <= 0) this.ips.delete(ip); else this.ips.set(ip, k);
+    });
     const c = { id: 'p' + nextId++, ws, name: 'Frijolito', look: { ...DEFAULT_LOOK }, level: 1, room: null };
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
@@ -55,6 +101,9 @@ export class RoomManager {
         if (c.room) c.room.updateMember(c);
         break;
       case 'create': {
+        if (this.rooms.size >= LIMITS.maxRooms) {
+          return send(c.ws, { t: 'error', msg: 'El servidor está lleno ({n} salas en uso). Prueba en un rato o únete a una sala que ya exista.', p: { n: LIMITS.maxRooms } });
+        }
         this.leave(c);
         const room = new Room(this.newCode(), this);
         this.rooms.set(room.code, room);
@@ -66,7 +115,7 @@ export class RoomManager {
         const room = this.rooms.get(code);
         if (!room) return send(c.ws, { t: 'error', msg: 'No existe ninguna sala con ese código.' });
         if (c.room === room) return room.sendRoom();
-        if (room.members.size >= MAX_PLAYERS) return send(c.ws, { t: 'error', msg: 'La sala está llena (máximo 6).' });
+        if (room.members.size >= MAX_PLAYERS) return send(c.ws, { t: 'error', msg: 'La sala está llena (máximo {n}).', p: { n: MAX_PLAYERS } });
         this.leave(c);
         room.join(c);
         break;
@@ -147,6 +196,7 @@ class Room {
   humanCount() { let n = 0; for (const m of this.members.values()) if (!m.bot) n++; return n; }
 
   join(c) {
+    this.lastActivity = Date.now();
     c.room = this;
     this.members.set(c.id, { id: c.id, name: c.name, look: c.look, level: c.level, ready: false, bot: false, client: c, team: this.smallestTeam() });
     if (!this.hostId) this.hostId = c.id;
@@ -177,6 +227,7 @@ class Room {
   }
 
   handle(c, m) {
+    if (m.t !== 'in' && m.t !== 'ping') this.lastActivity = Date.now();
     const me = this.members.get(c.id);
     if (!me) return;
     const isHost = c.id === this.hostId;

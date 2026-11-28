@@ -55,7 +55,8 @@ function statusFn(st) {
       offline: '🔴 Sin conexión, reintentando…',
     }[st];
     app.connState = st;
-    el.innerHTML = emo(t(txt));
+    const load = st === 'online' && app.status ? ` · ${t('{r}/{m} salas en uso', { r: app.status.rooms, m: app.status.maxRooms })}` : '';
+    el.innerHTML = emo(t(txt) + load);
     el.className = 'conn ' + st;
     document.body.classList.toggle('offline', st !== 'online');
 }
@@ -97,7 +98,11 @@ function handle(m) {
       if (app.screen === 'game' && app.game && !m.system) app.game.addFeed(`💬 <b style="color:${esc(m.color || '#fff')}">${esc(m.from)}</b>: ${esc(m.text)}`);
       break;
     case 'error':
-      toast(t(m.msg), 'bad');
+      toast(t(m.msg, m.p), 'bad');
+      break;
+    case 'closed':
+      toast(t(m.msg, m.p), 'bad');
+      goHome();
       break;
     case 'kicked':
       toast(t('El anfitrión te ha echado de la sala 😢'), 'bad');
@@ -260,7 +265,7 @@ function renderSettings(isHost) {
   html += `<div class="set-row"><div class="set-label">${t('Mapa')}</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: t('Aleatorio'), desc: t('Un mapa distinto cada ronda') }, ...MAPS].map((m) =>
     `<button class="map-card${s.map === m.id ? ' on' : ''}" data-k="map" data-v="${m.id}" ${isHost ? '' : 'disabled'} title="${esc(m.desc)}"><span class="map-emoji">${m.emoji}</span><span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
   const n = app.room.players.length;
-  const big = s.size === 'big' || (s.size === 'auto' && n >= 5);
+  const autoSize = n >= 7 ? 'extra grande' : n >= 5 ? 'grande' : 'normal';
   html += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
   if (s.mode !== 'coop') {
     html += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
@@ -270,7 +275,7 @@ function renderSettings(isHost) {
   } else {
     html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
-  html += seg('Tamaño del mapa', 'size', [['auto', t('🤖 Auto ({s})', { s: t(big ? 'grande' : 'normal') })], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
+  html += seg('Tamaño del mapa', 'size', [['auto', t('🤖 Auto ({s})', { s: t(autoSize) })], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
   html += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
   html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
   const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
@@ -728,3 +733,12 @@ applyPrefs();
 applyIcons();
 loadBuild();
 document.fonts?.ready.then(applyIcons);
+
+// Salas en uso (se ve en la portada junto al estado de conexión)
+async function loadStatus() {
+  if (app.screen !== 'home') return;
+  try { app.status = await (await fetch('/status', { cache: 'no-store' })).json(); } catch { app.status = null; }
+  if (app.connState) statusFn(app.connState);
+}
+loadStatus();
+setInterval(loadStatus, 15000);

@@ -39,6 +39,10 @@ const server = http.createServer((req, res) => {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { res.writeHead(400); return res.end(); }
   if (pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  if (pathname === '/status') {
+    res.writeHead(200, { 'content-type': MIME['.json'], 'cache-control': 'no-cache' });
+    return res.end(JSON.stringify(rooms.status()));
+  }
   if (pathname === '/version') {
     res.writeHead(200, { 'content-type': MIME['.json'], 'cache-control': 'no-cache' });
     return res.end(JSON.stringify(BUILD));
@@ -68,7 +72,9 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 });
 const rooms = new RoomManager();
-wss.on('connection', (ws) => rooms.onConnection(ws));
+// IP real del jugador (Render la pasa en x-forwarded-for)
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+wss.on('connection', (ws, req) => rooms.onConnection(ws, clientIp(req)));
 setInterval(() => rooms.heartbeat(wss), 20000);
 
 server.listen(PORT, () => {

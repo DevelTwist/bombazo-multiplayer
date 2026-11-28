@@ -111,7 +111,9 @@ export class Game {
     this.round++;
     const s = this.settings;
     this.mapDef = s.map === 'random' ? pick(MAPS) : mapById(s.map);
-    this.size = s.size === 'xl' ? 'xl' : s.size === 'big' || (s.size !== 'normal' && this.players.size >= 5) ? 'big' : 'normal';
+    // Tamaño automático: normal hasta 4, grande con 5-6 y extra grande con 7-8
+    const auto = this.players.size >= 7 ? 'xl' : this.players.size >= 5 ? 'big' : 'normal';
+    this.size = s.size === 'xl' ? 'xl' : s.size === 'big' ? 'big' : s.size === 'normal' ? 'normal' : auto;
     this.big = this.size !== 'normal';
     const m = parseMap(this.mapDef, rnd, s.items === 'chaos' ? 0.78 : 0.72, this.size);
     this.W = m.w;
