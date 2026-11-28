@@ -8,7 +8,7 @@ import { movePlayer } from '/shared/movement.js';
 import { audio } from './audio.js';
 import { renderAvatar } from './draw.js';
 import { BOOM_STYLES } from './render.js';
-import { emo, splitIcon } from './icons.js';
+import { emo, splitIcon, ico } from './icons.js';
 import { t } from './i18n.js';
 import { prefs } from './prefs.js';
 
@@ -60,6 +60,7 @@ export class ClientGame {
 
   // ---------- Ronda ----------
   loadRound(msg) {
+    this.hideRoundCard?.();
     this.mapDef = mapById(msg.mapId);
     this.W = msg.w || W;
     this.H = msg.h || H;
@@ -144,9 +145,10 @@ export class ClientGame {
     for (const p of list) {
       const el = document.createElement('div');
       el.className = 'chip' + (p.id === this.myId ? ' me' : '');
-      if (this.teams) el.style.boxShadow = `inset 4px 0 0 ${TEAMS[p.team]?.color || '#fff'}`;
+      if (this.teams) el.classList.add('team');
       el.id = 'chip-' + p.id;
-      el.innerHTML = `<canvas class="chip-av"></canvas><div class="chip-txt"><b>${esc(p.name)}</b><span class="chip-sub"></span></div>`;
+      if (this.teams) el.style.setProperty('--tc', TEAMS[p.team]?.color || '#fff');
+      el.innerHTML = `<span class="chip-avw"><canvas class="chip-av"></canvas>${ico('skull', 'chip-dead')}</span><div class="chip-txt"><b>${esc(p.name)}</b><span class="chip-sub"></span></div>`;
       box.appendChild(el);
       requestAnimationFrame(() => renderAvatar(el.querySelector('canvas'), p.look, { scale: 1.05 }));
     }
@@ -205,53 +207,113 @@ export class ClientGame {
 
   onRoundEnd(msg) {
     if (msg.coop) {
-      if (msg.coop === 'win') { this.banner(t('🏆 ¡VICTORIA!'), t('Habéis limpiado las {n} oleadas. ¡Equipazo!', { n: msg.waves }), 3000); audio.play('win'); this.confetti(60); }
-      else { this.banner(t('💀 Derrota'), t('Caísteis en la oleada {w} de {n}. ¡Otra!', { w: msg.wave, n: msg.waves }), 3000); audio.play('lose'); }
+      const win = msg.coop === 'win';
+      this.showRoundCard({
+        icon: win ? '🏆' : '💀',
+        title: win ? t('🏆 ¡VICTORIA!') : t('💀 Derrota'),
+        sub: win ? t('Habéis limpiado las {n} oleadas. ¡Equipazo!', { n: msg.waves }) : t('Caísteis en la oleada {w} de {n}. ¡Otra!', { w: msg.wave, n: msg.waves }),
+        rows: '', matchOver: true,
+      });
+      audio.play(win ? 'win' : 'lose');
+      if (win) this.confetti(60);
       return;
     }
-    const w = msg.winner ? this.info.get(msg.winner) : null;
     for (const [id, n] of Object.entries(msg.wins || {})) { const p = this.info.get(id); if (p) p.wins = n; }
+    if (this.teams && msg.teamWins) this.teamWins = msg.teamWins;
+    if (msg.paint) this.paintScores = msg.paint;
     this.hudCache = {};
+    const w = msg.winner ? this.info.get(msg.winner) : null;
+    const hasTeam = msg.winnerTeam !== null && msg.winnerTeam !== undefined;
+    const mine = this.teams ? hasTeam && this.info.get(this.myId)?.team === msg.winnerTeam : msg.winner === this.myId;
+
+    // Título
+    let icon = '🏆', title;
     if (msg.paint) {
-      this.paintScores = msg.paint;
-      const total = msg.paint.reduce((a, b) => a + b, 0) || 1;
-      const name = (k) => (this.teams ? t('Equipo {name}', { name: TEAMS[k].name }) : this.info.get(this.paintOwners[k])?.name || '¿?');
-      const line = msg.paint.map((v, k) => `${name(k)} ${Math.round((v / total) * 100)}%`).join('   ');
-      if (this.teams && msg.teamWins) this.teamWins = msg.teamWins;
-      const mine = this.teams ? this.info.get(this.myId)?.team === msg.winnerTeam : msg.winner === this.myId;
-      const has = this.teams ? msg.winnerTeam !== null && msg.winnerTeam !== undefined : !!msg.winner;
-      this.banner(has ? (this.teams ? t('🎨 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }) : mine ? t('🎨 ¡Has pintado más que nadie!') : t('🎨 ¡{name} pinta más!', { name: w.name })) : t('🎨 ¡Empate de pintura!'), line, 3800);
-      audio.play(mine ? 'win' : 'ui');
-      if (mine) this.confetti(70);
-      return;
-    }
-    if (this.teams) {
-      this.teamWins = msg.teamWins || this.teamWins;
-      const line = this.teamWins.map((n, t) => `${TEAMS[t].name} ${'★'.repeat(n)}${'☆'.repeat(Math.max(0, this.target - n))}`).join('   ');
-      if (msg.winnerTeam === null || msg.winnerTeam === undefined) {
-        this.banner(t('💥 ¡EMPATE!'), line, 3500);
-        audio.play('lose');
-        return;
-      }
-      const mine = this.info.get(this.myId)?.team === msg.winnerTeam;
-      this.banner(t('🚩 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }), line, 3500);
-      audio.play(mine ? 'win' : 'ui');
-      if (mine) this.confetti(70);
-      return;
-    }
-    if (w) {
-      const isMe = msg.winner === this.myId;
-      this.banner(isMe ? t('🏆 ¡HAS GANADO LA RONDA!') : t('🏆 {name} gana la ronda', { name: w.name }), this.winsLine(), 3500);
-      audio.play(isMe ? 'win' : 'ui');
-      if (isMe) this.confetti(70);
+      icon = '🎨';
+      title = this.teams ? (hasTeam ? t('🎨 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }) : t('🎨 ¡Empate de pintura!'))
+        : w ? (mine ? t('🎨 ¡Has pintado más que nadie!') : t('🎨 ¡{name} pinta más!', { name: w.name })) : t('🎨 ¡Empate de pintura!');
+    } else if (this.teams) {
+      title = hasTeam ? t('🚩 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }) : t('💥 ¡EMPATE!');
+      if (!hasTeam) icon = '💥';
     } else {
-      this.banner(t('💥 ¡EMPATE!'), t('Nadie sobrevivió. Así se hace.'), 3500);
-      audio.play('lose');
+      title = w ? (mine ? t('🏆 ¡HAS GANADO LA RONDA!') : t('🏆 {name} gana la ronda', { name: w.name })) : t('💥 ¡EMPATE!');
+      if (!w) icon = '💥';
     }
+    const sub = !w && !hasTeam && !msg.paint ? t('Nadie sobrevivió. Así se hace.') : t('Gana la partida quien llegue a {n} rondas', { n: this.target });
+
+    // Clasificación
+    const stars = (n, fresh) => {
+      let h = '';
+      for (let i = 0; i < Math.max(this.target, n); i++) h += ico(i < n ? 'star' : 'star_empty', i === n - 1 && fresh ? 'rc-star new' : 'rc-star');
+      return `<span class="rc-stars">${h}</span>`;
+    };
+    const total = (msg.paint || []).reduce((a, b) => a + b, 0) || 1;
+    const bar = (k, col) => {
+      const pct = Math.round(((msg.paint[k] || 0) / total) * 100);
+      return `<span class="rc-paint"><i style="width:${pct}%;background:${col}"></i><b>${pct}%</b></span>`;
+    };
+    let rows = '';
+    if (this.teams) {
+      const order = this.teamWins.map((n, k) => k).filter((k) => [...this.info.values()].some((p) => p.team === k))
+        .sort((x, y) => (msg.paint ? (msg.paint[y] || 0) - (msg.paint[x] || 0) : this.teamWins[y] - this.teamWins[x]));
+      rows = order.map((k, i) => {
+        const members = [...this.info.values()].filter((p) => p.team === k);
+        return `<div class="rc-row team${k === msg.winnerTeam ? ' win' : ''}" style="--tc:${TEAMS[k].color}">
+          <span class="rc-pos">${i + 1}</span>
+          <span class="rc-team">${t('Equipo {name}', { name: TEAMS[k].name })}</span>
+          <span class="rc-avs">${members.map((p) => `<canvas class="rc-av sm" data-id="${p.id}"></canvas>`).join('')}</span>
+          ${msg.paint ? bar(k, TEAMS[k].color) : ''}${stars(this.teamWins[k], k === msg.winnerTeam)}
+        </div>`;
+      }).join('');
+    } else {
+      const list = [...this.info.values()].sort((a, b) => (msg.paint
+        ? (msg.paint[this.paintOwners.indexOf(b.id)] || 0) - (msg.paint[this.paintOwners.indexOf(a.id)] || 0)
+        : (b.wins || 0) - (a.wins || 0)));
+      rows = list.map((p, i) => {
+        const k = this.paintOwners.indexOf(p.id);
+        return `<div class="rc-row${p.id === msg.winner ? ' win' : ''}${p.id === this.myId ? ' me' : ''}">
+          <span class="rc-pos">${i + 1}</span>
+          <canvas class="rc-av" data-id="${p.id}"></canvas>
+          <span class="rc-name">${esc(p.name)}</span>
+          ${msg.paint ? bar(k, this.paintColor()[k]) : ''}${stars(p.wins || 0, p.id === msg.winner)}
+        </div>`;
+      }).join('');
+    }
+    this.showRoundCard({ icon, title, sub, rows, matchOver: msg.matchOver });
+    audio.play(mine ? 'win' : w || hasTeam ? 'ui' : 'lose');
+    if (mine) this.confetti(70);
   }
 
-  winsLine() {
-    return [...this.info.values()].map((p) => `${p.name} ${'★'.repeat(p.wins)}${'☆'.repeat(Math.max(0, this.target - p.wins))}`).join('   ');
+  // Tarjeta de fin de ronda (sustituye al texto suelto sobre el mapa)
+  showRoundCard({ title, sub, rows, matchOver }) {
+    const el = $('round-card');
+    clearInterval(this.cardTimer);
+    $('banner').className = 'banner';
+    let left = 4;
+    const foot = () => (matchOver ? t('¡Fin de la partida!') : t('Siguiente ronda en {n}…', { n: left }));
+    el.innerHTML = `<div class="rc-box">
+      <div class="rc-title">${esc(title)}</div>
+      <div class="rc-sub">${esc(sub)}</div>
+      ${rows ? `<div class="rc-list">${rows}</div>` : ''}
+      <div class="rc-foot">${foot()}</div>
+    </div>`;
+    el.innerHTML = emo(el.innerHTML);
+    el.classList.add('show');
+    for (const c of el.querySelectorAll('.rc-av')) {
+      const p = this.info.get(c.dataset.id);
+      if (p) renderAvatar(c, p.look, { scale: 1.05 });
+    }
+    this.cardTimer = setInterval(() => {
+      left--;
+      const f = el.querySelector('.rc-foot');
+      if (f) f.textContent = foot();
+      if (left <= 0) clearInterval(this.cardTimer);
+    }, 1000);
+  }
+
+  hideRoundCard() {
+    clearInterval(this.cardTimer);
+    $('round-card')?.classList.remove('show');
   }
 
   // Color de cada dueño de pintura: el de su equipo, o uno por jugador
@@ -750,14 +812,16 @@ export class ClientGame {
       const alive = sp ? !!(sp.flags & 1) : false;
       const key = `chip-${p.id}`;
       const wins = this.teams ? this.teamWins[p.team] || 0 : p.wins || 0;
-      let sub = this.mode === 'coop' ? t(alive ? 'vivo' : sp ? '👻 fantasma' : 'se fue') : `${'★'.repeat(wins)}${'☆'.repeat(Math.max(0, (this.target || 0) - wins))}`;
+      let starsHtml = '';
+      for (let i = 0; i < Math.max(this.target || 0, wins); i++) starsHtml += ico(i < wins ? 'star' : 'star_empty', 'cs');
+      let sub = this.mode === 'coop' ? t(alive ? 'vivo' : sp ? '👻 fantasma' : 'se fue') : starsHtml;
       if (this.paint) {
         // Pintabombas: porcentaje pintado (del jugador o de su equipo)
         const total = this.paintScores.reduce((a, b) => a + b, 0) || 1;
         const k = this.teams ? p.team : this.paintOwners.indexOf(p.id);
         const pct = Math.round(((this.paintScores[k] || 0) / total) * 100);
         const col = this.paintColor()?.[k] || '#fff';
-        sub = `<i class="paint-dot" style="background:${col}"></i>${pct}% ${sub}`;
+        sub = `<i class="paint-dot" style="background:${col}"></i><b class="cpct">${pct}%</b>${sub}`;
       }
       const state = `${alive}|${sub}`;
       if (this.hudCache[key] !== state) {
@@ -789,6 +853,7 @@ export class ClientGame {
   }
 
   destroy() {
+    this.hideRoundCard();
     this.running = false;
     this.input.onEmote = null;
     audio.stopMusic();

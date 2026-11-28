@@ -369,6 +369,10 @@ const EN = {
   'Bombas': 'Bombs', 'Alcance': 'Range', 'Velocidad': 'Speed', 'Patada': 'Kick', 'Fuego perforante': 'Piercing fire', 'Escudo': 'Shield',
   '¡TÚ!': 'YOU!',
   'FRÁGIL': 'FRAGILE',
+  // tarjeta de fin de ronda
+  'Gana la partida quien llegue a {n} rondas': 'First to {n} rounds wins the match',
+  'Siguiente ronda en {n}…': 'Next round in {n}…',
+  '¡Fin de la partida!': 'Match over!',
   // pestañas de ajustes de sala
   'Partida': 'Match',
   'Objetos': 'Items',
