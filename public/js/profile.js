@@ -123,25 +123,69 @@ export const titleFor = (lvl) => TITLES.filter(([l]) => l <= lvl).pop()[1];
 
 const NAMES = ['Frijolín', 'Garbancito', 'Lentejita', 'Habichuela', 'Judía Loca', 'Pochito', 'Alubio'];
 
+// ---------- Guardado ----------
+// Se guarda en dos claves (principal + copia). Si una se corrompe, se recupera de la otra.
+const BACKUP = KEY + '.bak';
+const TOTALS0 = { matches: 0, wins: 0, kills: 0, deaths: 0, enemies: 0, suicides: 0 };
+
+function valid(p) {
+  return p && typeof p === 'object' && typeof p.name === 'string' && Number.isFinite(p.xp) && p.xp >= 0 && p.look && typeof p.look === 'object';
+}
+function read(k) {
+  try { const p = JSON.parse(localStorage.getItem(k)); return valid(p) ? p : null; } catch { return null; }
+}
+
 export function loadProfile() {
-  let p = null;
-  try { p = JSON.parse(localStorage.getItem(KEY)); } catch { /* nada */ }
-  if (!p || typeof p !== 'object') {
+  // Pedir al navegador que no borre nuestros datos aunque vaya justo de espacio
+  try { navigator.storage?.persist?.(); } catch { /* sin soporte */ }
+  const main = read(KEY), bak = read(BACKUP);
+  // nos quedamos con el que tenga más progreso (por si una escritura se cortó a medias)
+  let p = main && bak ? (bak.xp > main.xp ? bak : main) : main || bak;
+  if (!p) {
     p = {
       name: NAMES[(Math.random() * NAMES.length) | 0],
       look: { color: COLORS[(Math.random() * 12) | 0].id, hat: 'none', eyes: 'normal', bomb: 'clasica', body: 'alubia', pattern: 'none', boom: 'clasica' },
       xp: 0,
-      totals: { matches: 0, wins: 0, kills: 0, deaths: 0, enemies: 0, suicides: 0 },
+      totals: { ...TOTALS0 },
       sound: true, music: true,
     };
   }
   p.look = { body: 'alubia', pattern: 'none', boom: 'clasica', ...p.look };
-  p.totals ||= { matches: 0, wins: 0, kills: 0, deaths: 0, enemies: 0, suicides: 0 };
+  p.totals = { ...TOTALS0, ...(p.totals || {}) };
+  if (!main || !bak) saveProfile(p); // repara la copia que falte
   return p;
 }
 
 export function saveProfile(p) {
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* nada */ }
+  p.savedAt = Date.now();
+  const json = JSON.stringify(p);
+  try { localStorage.setItem(KEY, json); } catch { /* nada */ }
+  try { localStorage.setItem(BACKUP, json); } catch { /* nada */ }
+}
+
+// ---------- Código de progreso (para pasarlo a otro navegador, dispositivo o dominio) ----------
+function hash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+export function exportCode(p) {
+  const data = { v: 1, n: p.name, l: p.look, x: p.xp, t: p.totals };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `BZ1-${b64}-${hash(b64)}`;
+}
+
+// Devuelve { name, look, xp, totals } o null si el código no es válido
+export function importCode(code) {
+  const m = String(code || '').trim().match(/^BZ1-([A-Za-z0-9_-]+)-([a-z0-9]+)$/);
+  if (!m || hash(m[1]) !== m[2]) return null;
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const d = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    const out = { name: String(d.n || 'Frijolito').slice(0, 14), look: d.l || {}, xp: Math.max(0, Math.min(1e7, Number(d.x) || 0)), totals: { ...TOTALS0, ...(d.t || {}) } };
+    return valid(out) ? out : null;
+  } catch { return null; }
 }
 
 export function unlocksAt(lvl) {

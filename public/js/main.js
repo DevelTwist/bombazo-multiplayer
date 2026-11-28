@@ -2,10 +2,10 @@
 import {
   ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS, MODES,
 } from '/shared/constants.js';
-import { MAPS } from '/shared/maps.js';
+import { MAPS, parseMap } from '/shared/maps.js';
 import { Net } from './net.js';
 import { Input } from './input.js';
-import { Renderer, BOOM_STYLES } from './render.js';
+import { Renderer, BOOM_STYLES, THEMES } from './render.js';
 import { ClientGame } from './client-game.js';
 import { audio } from './audio.js';
 import { drawFrijolito, renderAvatar, drawBomb } from './draw.js';
@@ -13,7 +13,7 @@ import { emo, ico, hydrateEmoji, iconURL, EMOTE_ICONS } from './icons.js';
 import { t, setLang, getLang, detectLang, onLang, LANGS } from './i18n.js';
 import { prefs, setPref } from './prefs.js';
 import {
-  COLORS, HATS, EYES, BOMBS, BODIES, PATTERNS, BOOMS, loadProfile, saveProfile, levelInfo, titleFor, xpFromMatch, awards, unlocksAt,
+  COLORS, HATS, EYES, BOMBS, BODIES, PATTERNS, BOOMS, exportCode, importCode, loadProfile, saveProfile, levelInfo, titleFor, xpFromMatch, awards, unlocksAt,
 } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -179,7 +179,7 @@ $('btn-join').onclick = () => {
 };
 $('inp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
 $('inp-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
-$('btn-help').onclick = () => { audio.unlock(); openHelp(); };
+$('btn-help').onclick = () => { audio.unlock(); openHelp(0); };
 $('btn-custom').onclick = () => { audio.unlock(); openCustom(); };
 $('btn-custom-lobby').onclick = () => { audio.unlock(); openCustom(); };
 document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
@@ -259,46 +259,64 @@ function toggleGroup(label, key, info, off, enabled, presets, note = '') {
 
 function renderSettings(isHost) {
   const s = app.room.settings;
-  // Modo: tarjetas que explican en qué consiste cada uno
-  let html = `<div class="set-row"><div class="set-label">${t('Modo de juego')}</div><div class="mode-cards">${Object.entries(MODES).map(([k, m]) =>
-    `<button class="mode-card${s.mode === k ? ' on' : ''}" data-k="mode" data-v="${k}" ${isHost ? '' : 'disabled'}><b>${m.icon} ${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>`;
-  html += `<div class="set-row"><div class="set-label">${t('Mapa')}</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: t('Aleatorio'), desc: t('Un mapa distinto cada ronda') }, ...MAPS].map((m) =>
-    `<button class="map-card${s.map === m.id ? ' on' : ''}" data-k="map" data-v="${m.id}" ${isHost ? '' : 'disabled'} title="${esc(m.desc)}"><span class="map-emoji">${m.emoji}</span><span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
   const n = app.room.players.length;
-  const autoSize = n >= 7 ? 'extra grande' : n >= 5 ? 'grande' : 'normal';
-  html += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
+  const tab = app.setTab || 'game';
+  const scroll = $('settings').scrollTop;
+
+  // --- Pestaña Partida ---
+  let game = `<div class="set-row"><div class="set-label">${t('Modo de juego')}</div><div class="mode-cards">${Object.entries(MODES).map(([k, m]) =>
+    `<button class="mode-card${s.mode === k ? ' on' : ''}" data-k="mode" data-v="${k}" ${isHost ? '' : 'disabled'}><b>${m.icon} ${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>`;
+  game += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
   if (s.mode !== 'coop') {
-    html += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
-    if (s.teams && s.teams !== 'off') html += seg('Fuego amigo', 'friendlyFire', [['off', '🛡️ No: los compañeros no se dañan'], ['on', '💥 Sí: cuidado con tu equipo']], s.friendlyFire || 'off', isHost);
-    html += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
-    html += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
+    game += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
+    if (s.teams && s.teams !== 'off') game += seg('Fuego amigo', 'friendlyFire', [['off', '🛡️ No: los compañeros no se dañan'], ['on', '💥 Sí: cuidado con tu equipo']], s.friendlyFire || 'off', isHost);
+    game += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
+    game += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
   } else {
-    html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
+    game += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
-  html += seg('Tamaño del mapa', 'size', [['auto', t('🤖 Auto ({s})', { s: t(autoSize) })], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
-  html += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
-  html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
+  game += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
+  const d = DIFFICULTY[s.difficulty] || DIFFICULTY.normal;
+  let monsters = '';
+  if (s.mode === 'coop') {
+    monsters = t('👾 Con {n} {pl}: {a} monstruos en la 1ª oleada, {b} en la última y un jefe con {hp} de vida.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), a: coopWaveCount(s.difficulty, n, 1), b: coopWaveCount(s.difficulty, n, +s.waves), hp: bossHp(s.difficulty, n) });
+  } else if (s.enemies !== 'off') {
+    monsters = t('👾 Con {n} {pl}: {c} monstruos por ronda{r}.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), c: versusEnemyCount(s.difficulty, n), r: d.respawn ? t(', con refuerzos cada {s}s', { s: d.respawn }) : '' });
+  }
+  if (monsters) game += `<p class="set-hint">${monsters}</p>`;
+
+  // --- Pestaña Mapa ---
+  let map = `<div class="set-row"><div class="set-label">${t('Mapa')}</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: t('Aleatorio'), desc: t('Un mapa distinto cada ronda') }, ...MAPS].map((m) =>
+    `<button class="map-card${s.map === m.id ? ' on' : ''}" data-k="map" data-v="${m.id}" ${isHost ? '' : 'disabled'} title="${esc(m.desc)}"><span class="map-emoji">${m.emoji}</span><span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
+  const mapInfo = MAPS.find((m) => m.id === s.map);
+  map += `<p class="set-hint">${mapInfo ? `${mapInfo.emoji} <b>${esc(mapInfo.name)}:</b> ${esc(mapInfo.desc)}` : `🎲 ${t('Un mapa distinto cada ronda')}`}</p>`;
+  const autoSize = n >= 7 ? 'extra grande' : n >= 5 ? 'grande' : 'normal';
+  map += seg('Tamaño del mapa', 'size', [['auto', t('🤖 Auto ({s})', { s: t(autoSize) })], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
+
+  // --- Pestaña Objetos ---
+  let items = seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
   const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
-  html += toggleGroup('Objetos que pueden salir', 'itemsOff', ITEM_INFO, itemsOff, isHost,
-    [['all', 'Todos'], ['classic', 'Clásico'], ['none', 'Ninguno']]);
+  items += toggleGroup('Objetos que pueden salir', 'itemsOff', ITEM_INFO, itemsOff, isHost, [['all', 'Todos'], ['classic', 'Clásico'], ['none', 'Ninguno']]);
   const skullOn = !itemsOff.includes('skull');
   const noCurses = cursesOff.length === Object.keys(CURSE_INFO).length;
-  html += toggleGroup('Maldiciones (calavera y sustos de fantasma)', 'cursesOff', CURSE_INFO, cursesOff, isHost,
+  items += toggleGroup('Maldiciones (calavera y sustos de fantasma)', 'cursesOff', CURSE_INFO, cursesOff, isHost,
     [['all', 'Todas'], ['none', 'Ninguna']],
     noCurses ? 'Sin maldiciones no saldrán calaveras y los fantasmas solo podrán mirar.'
       : !skullOn ? 'La calavera está desactivada: estas maldiciones solo llegan con los sustos de fantasma.' : '');
-  const d = DIFFICULTY[s.difficulty] || DIFFICULTY.normal;
-  let monsters;
-  if (s.mode === 'coop') {
-    const waves = +s.waves;
-    monsters = t('👾 Con {n} {pl}: {a} monstruos en la 1ª oleada, {b} en la última y un jefe con {hp} de vida.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), a: coopWaveCount(s.difficulty, n, 1), b: coopWaveCount(s.difficulty, n, waves), hp: bossHp(s.difficulty, n) });
-  } else if (s.enemies !== 'off') {
-    monsters = t('👾 Con {n} {pl}: {c} monstruos por ronda{r}.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), c: versusEnemyCount(s.difficulty, n), r: d.respawn ? t(', con refuerzos cada {s}s', { s: d.respawn }) : '' });
-  } else monsters = '';
-  if (monsters) html += `<p class="set-hint">${monsters}</p>`;
-  const mapInfo = MAPS.find((m) => m.id === s.map);
-  if (mapInfo) html += `<p class="set-hint">${mapInfo.emoji} <b>${esc(mapInfo.name)}:</b> ${esc(mapInfo.desc)}</p>`;
+
+  const mode = MODES[s.mode];
+  const tabs = [
+    ['game', `🎮 ${t('Partida')}`, mode ? `${mode.icon} ${mode.name}` : ''],
+    ['map', `🗺️ ${t('Mapa')}`, mapInfo ? `${mapInfo.emoji} ${mapInfo.name}` : `🎲 ${t('Aleatorio')}`],
+    ['items', `🎁 ${t('Objetos')}`, `${Object.keys(ITEM_INFO).length - itemsOff.length}/${Object.keys(ITEM_INFO).length}`],
+  ];
+  let html = `<div class="set-tabs">${tabs.map(([k, label, sub]) => `<button class="set-tab${tab === k ? ' on' : ''}" data-settab="${k}">${label}<small>${esc(sub)}</small></button>`).join('')}</div>`;
+  html += { game, map, items }[tab];
   $('settings').innerHTML = html;
+  $('settings').scrollTop = scroll;
+  for (const b of $('settings').querySelectorAll('[data-settab]')) {
+    b.onclick = () => { audio.play('ui'); app.setTab = b.dataset.settab; renderSettings(isHost); $('settings').scrollTop = 0; hydrateEmoji($('settings')); };
+  }
   // Activar / desactivar un objeto o una maldición concreta
   for (const b of $('settings').querySelectorAll('[data-tog]')) {
     b.onclick = () => {
@@ -546,26 +564,126 @@ $('btn-custom-save').onclick = () => {
 };
 $('btn-custom-cancel').onclick = () => $('modal-custom').classList.add('hidden');
 
-// ---------------- Ayuda ----------------
-function openHelp() {
-  $('help-items').innerHTML = Object.entries(ITEM_INFO).map(([k, i]) => `<div class="help-item"><span class="hi-icon" style="background:${i.color}">${ico(k, 'big')}</span><div><b>${i.name}</b><br><small>${i.desc}</small></div></div>`).join('');
-  $('help-curses').innerHTML = Object.entries(CURSE_INFO).map(([k, c]) => `<span class="pill">${ico(k)} ${c.name}</span>`).join('');
-  $('help-enemies').innerHTML = Object.entries(ENEMY_INFO).map(([k, e]) => `<div class="help-item"><canvas class="hi-cv" data-k="${k}"></canvas><div><b>${e.name}</b><br><small>${e.desc}</small></div></div>`).join('');
-  $('help-maps').innerHTML = MAPS.map((m) => `<div class="help-item"><span class="hi-icon">${m.emoji}</span><div><b>${m.name}</b><br><small>${m.desc}</small></div></div>`).join('');
+// ---------------- Ayuda: guía por pasos ----------------
+let guideStep = 0;
+const card = (icon, title, text) => `<div class="g-card"><span class="g-ico">${icon}</span><div><b>${title}</b><p>${text}</p></div></div>`;
+const GUIDE = [
+  {
+    icon: '💣', title: () => t('¡Bienvenido a BOMBAZO!'),
+    body: () => `<p class="g-lead">${t('Pon bombas, rompe cajas, coge objetos y sé el último Frijolito en pie. ¡Hasta 8 amigos online!')}</p>
+      <div class="g-grid g-3">
+        ${card('💣', t('Pon bombas'), t('Explotan en cruz a los 2,6 segundos. ¡Apártate de la cruz!'))}
+        ${card('💥', t('Rompe cajas'), t('Al romperlas a veces sueltan objetos que te hacen más fuerte.'))}
+        ${card('🏆', t('Gana rondas'), t('El último en pie gana la ronda. Quien llegue antes a las rondas pactadas, gana la partida.'))}
+      </div>
+      <p class="g-tip">💡 ${t('Truco: la casilla amarilla bajo tu Frijolito es donde caerá tu bomba.')}</p>`,
+  },
+  {
+    icon: '🎮', title: () => t('Controles'),
+    body: () => `<div class="g-grid g-3">
+      <div class="g-card col"><span class="g-ico">⌨️</span><b>${t('Teclado')}</b>
+        <ul class="g-keys"><li><kbd>WASD</kbd>/<kbd>←↑↓→</kbd> ${t('moverse')}</li><li><kbd>${t('Espacio')}</kbd>/<kbd>J</kbd> ${t('bomba')}</li><li><kbd>E</kbd>/<kbd>K</kbd> ${t('especial')}</li><li><kbd>1</kbd>…<kbd>6</kbd> ${t('emotes')}</li></ul></div>
+      <div class="g-card col"><span class="g-ico">🎮</span><b>${t('Mando Xbox / PlayStation')}</b>
+        <ul class="g-keys"><li>${t('Stick o cruceta')} · ${t('moverse')}</li><li><kbd>A</kbd>/<kbd>✕</kbd> ${t('bomba')}</li><li><kbd>B</kbd>/<kbd>○</kbd> ${t('especial')}</li><li><kbd>LB</kbd><kbd>RB</kbd> ${t('emotes')}</li></ul></div>
+      <div class="g-card col"><span class="g-ico">📱</span><b>${t('Móvil')}</b>
+        <ul class="g-keys"><li>${t('Joystick a la izquierda')}</li><li>💣 ${t('bomba')} · ⚡ ${t('especial')}</li><li>${t('Gira el móvil en horizontal para ver más')}</li></ul></div>
+    </div>`,
+  },
+  {
+    icon: '🎁', title: () => t('Objetos'),
+    body: () => `<p class="g-lead">${t('Salen al romper cajas. Los «especiales» se usan con la tecla de especial (E).')}</p>
+      <div class="g-grid g-items">${Object.entries(ITEM_INFO).map(([k, i]) => `<div class="g-item"><span class="hi-icon" style="background:${i.color}">${ico(k, 'big')}</span><div><b>${i.name}</b><small>${i.desc}</small></div></div>`).join('')}</div>`,
+  },
+  {
+    icon: '👻', title: () => t('Maldiciones y fantasmas'),
+    body: () => `<div class="g-grid g-2">
+        ${card('💀', t('La calavera'), t('Te echa una maldición al azar durante unos segundos. Toca a otro jugador para pasársela.'))}
+        ${card('👻', t('Si caes, no te aburres'), t('Vuelves como fantasma: si tocas a un vivo le das un susto. Una explosión o un escudo te espantan a una esquina.'))}
+      </div>
+      <div class="g-grid g-curses">${Object.entries(CURSE_INFO).map(([k, c]) => `<div class="g-curse">${ico(k, 'big')}<div><b>${c.name}</b><small>${c.desc || ''}</small></div></div>`).join('')}</div>`,
+  },
+  {
+    icon: '🎰', title: () => t('Modos y sorpresas'),
+    body: () => `<div class="g-grid g-3">${Object.values(MODES).map((m) => card(m.icon, m.name, m.desc)).join('')}</div>
+      <div class="g-grid g-2">
+        ${card('🚩', t('Equipos'), t('En versus y Pintabombas podéis jugar en 2 o 3 equipos. El anfitrión decide si hay fuego amigo.'))}
+        ${card('🎰', t('Ruleta de ronda'), Object.values(MODIFIERS).map((m) => `${m.icon} ${m.name}`).join(' · '))}
+      </div>`,
+  },
+  {
+    icon: '🗺️', title: () => t('Mapas'),
+    body: () => `<div class="g-grid g-maps">${MAPS.map((m) => `<div class="g-map"><canvas class="g-mini" data-map="${m.id}"></canvas><div><b>${m.emoji} ${m.name}</b><small>${m.desc}</small></div></div>`).join('')}</div>
+      <p class="g-tip">💡 ${t('Con 5 o 6 jugadores los mapas son más grandes, y con 7 u 8, extra grandes.')}</p>`,
+  },
+  {
+    icon: '👾', title: () => t('Monstruos'),
+    body: () => `<p class="g-lead">${t('Rondan por el mapa y te eliminan si los tocas. Cuantos más jugadores y más dificultad, más salen.')}</p>
+      <div class="g-grid g-2">${Object.entries(ENEMY_INFO).map(([k, e]) => `<div class="g-item"><canvas class="hi-cv" data-k="${k}"></canvas><div><b>${e.name}</b><small>${e.desc}</small></div></div>`).join('')}</div>`,
+  },
+];
+
+function renderGuide() {
+  const st = GUIDE[guideStep];
+  $('guide-dots').innerHTML = GUIDE.map((g, i) => `<button class="g-dot${i === guideStep ? ' on' : ''}${i < guideStep ? ' done' : ''}" data-step="${i}" title="${g.title()}">${g.icon}</button>`).join('');
+  $('guide-body').innerHTML = `<h2 id="guide-title">${st.icon} ${st.title()}</h2>${st.body()}`;
+  $('guide-count').textContent = `${guideStep + 1} / ${GUIDE.length}`;
+  $('guide-prev').textContent = `← ${t('Anterior')}`;
+  $('guide-prev').disabled = guideStep === 0;
+  $('guide-next').textContent = guideStep === GUIDE.length - 1 ? t('¡A jugar!') : `${t('Siguiente')} →`;
   hydrateEmoji($('modal-help'));
-  for (const el of $('help-maps').querySelectorAll('.hi-icon .ico')) el.classList.add('big');
-  $('modal-help').classList.remove('hidden');
+  for (const b of $('guide-dots').querySelectorAll('[data-step]')) b.onclick = () => { guideStep = +b.dataset.step; audio.play('ui'); renderGuide(); };
+  $('guide-body').scrollTop = 0;
+  // Dibujos: monstruos y miniaturas de mapas
   import('./draw.js').then(({ drawEnemy }) => {
-    for (const c of document.querySelectorAll('.hi-cv')) {
+    for (const c of $('guide-body').querySelectorAll('.hi-cv')) {
       const ctx = c.getContext('2d');
       const dpr = window.devicePixelRatio || 1;
-      c.width = 44 * dpr; c.height = 44 * dpr;
+      c.width = 52 * dpr; c.height = 52 * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawEnemy(ctx, 22, 24, c.dataset.k === 'jefe' ? 26 : 38, { type: c.dataset.k, dir: 3, state: c.dataset.k === 'topo' ? 'up' : 'walk', hp: 10, eaten: 0 }, 1);
+      drawEnemy(ctx, 26, 29, c.dataset.k === 'jefe' ? 30 : 44, { type: c.dataset.k, dir: 3, state: c.dataset.k === 'topo' ? 'up' : 'walk', hp: 10, maxHp: 10, eaten: 0 }, 1);
     }
   });
+  for (const c of $('guide-body').querySelectorAll('.g-mini')) drawMiniMap(c, c.dataset.map);
 }
-$('btn-help-close').onclick = () => $('modal-help').classList.add('hidden');
+
+// Miniatura de un mapa con los colores de su tema
+function drawMiniMap(c, id) {
+  const def = MAPS.find((m) => m.id === id);
+  const th = THEMES[def.theme] || THEMES.patio;
+  const m = parseMap(def, () => 0.5, 0.6);
+  const k = 7, dpr = window.devicePixelRatio || 1;
+  c.width = m.w * k * dpr; c.height = m.h * k * dpr;
+  c.style.width = `${m.w * k}px`; c.style.height = `${m.h * k}px`;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const SPECIAL = { 1: th.ice || '#a5dcf7', 2: '#fcc419', 3: '#fcc419', 4: '#fcc419', 5: '#fcc419', 6: '#e599f7', 7: '#ff6a00', 8: '#5c9e28', 9: '#6b4b31' };
+  for (let i = 0; i < m.w * m.h; i++) {
+    const x = i % m.w, y = (i / m.w) | 0;
+    ctx.fillStyle = m.grid[i] === 1 ? th.wall[1] : m.grid[i] === 2 ? th.crateCol[1] : SPECIAL[m.floor[i]] || th.floor[(x + y) & 1];
+    ctx.fillRect(x * k, y * k, k, k);
+  }
+  ctx.fillStyle = '#fff';
+  for (const sp of m.spawns.slice(0, 6)) { ctx.beginPath(); ctx.arc(sp.x * k + k / 2, sp.y * k + k / 2, 2.5, 0, 7); ctx.fill(); }
+}
+
+function openHelp(step) {
+  if (step !== undefined) guideStep = step;
+  renderGuide();
+  $('modal-help').classList.remove('hidden');
+}
+const closeHelp = () => $('modal-help').classList.add('hidden');
+$('btn-help-x').onclick = closeHelp;
+$('guide-prev').onclick = () => { if (guideStep > 0) { guideStep--; audio.play('ui'); renderGuide(); } };
+$('guide-next').onclick = () => {
+  audio.play('ui');
+  if (guideStep < GUIDE.length - 1) { guideStep++; renderGuide(); } else { guideStep = 0; closeHelp(); }
+};
+window.addEventListener('keydown', (e) => {
+  if ($('modal-help').classList.contains('hidden')) return;
+  if (e.key === 'ArrowRight') $('guide-next').click();
+  else if (e.key === 'ArrowLeft') $('guide-prev').click();
+  else if (e.key === 'Escape') closeHelp();
+});
 for (const m of document.querySelectorAll('.modal')) {
   m.addEventListener('click', (e) => { if (e.target === m && m.id !== 'modal-results') m.classList.add('hidden'); });
 }
@@ -678,6 +796,10 @@ function renderPrefs() {
       ${prefRow('Vibración del mando', prefSwitch('vibration'))}
       ${prefRow('Pantalla completa', `<button class="btn small" id="btn-fullscreen">${t(document.fullscreenElement ? 'Salir' : 'Entrar')}</button>`)}
     </section>
+    <section class="pref-sec"><h3>💾 ${t('Progreso')}</h3>
+      <p class="pref-note">${t('Tu nivel y tus desbloqueos se guardan en este navegador (con copia de seguridad). Para llevarlos a otro navegador, dispositivo o dirección del juego, copia tu código y pégalo allí.')}</p>
+      <div class="row-2"><button class="btn small" id="btn-export">📋 ${t('Copiar mi código')}</button><button class="btn small ghost" id="btn-import">📥 ${t('Importar un código')}</button></div>
+    </section>
     <p class="muted small-note">${t('Los ajustes se guardan en este navegador.')}</p>`;
   hydrateEmoji($('prefs-body'));
   hydrateEmoji($('prefs-title'));
@@ -689,6 +811,24 @@ function renderPrefs() {
     r.oninput = () => { r.nextElementSibling.textContent = r.value; setPref(r.dataset.range, +r.value); applyPrefs(); };
     r.onchange = () => audio.play('pick');
   }
+  $('btn-export').onclick = async () => {
+    const code = exportCode(app.profile);
+    try { await navigator.clipboard.writeText(code); toast(t('📋 Código copiado. Pégalo en «Importar un código» en el otro navegador.')); }
+    catch { prompt(t('Copia este código:'), code); }
+  };
+  $('btn-import').onclick = () => {
+    const code = prompt(t('Pega aquí tu código de progreso (empieza por BZ1-):'));
+    if (!code) return;
+    const data = importCode(code);
+    if (!data) return toast(t('Ese código no es válido. Cópialo de nuevo entero.'), 'bad');
+    const now = levelInfo(app.profile.xp).lvl, then = levelInfo(data.xp).lvl;
+    if (!confirm(t('¿Reemplazar tu progreso actual (nivel {a}) por el del código (nivel {b})?', { a: now, b: then }))) return;
+    Object.assign(app.profile, data);
+    saveProfile(app.profile);
+    hello();
+    renderHome();
+    toast(t('✅ Progreso importado: nivel {n}', { n: then }));
+  };
   const fs = $('btn-fullscreen');
   if (fs) fs.onclick = async () => {
     try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* sin permiso */ }
@@ -721,7 +861,7 @@ onLang(() => {
   if (app.connState) net.onStatus?.(app.connState);
   if (app.screen === 'lobby') renderLobby();
   if (!$('modal-prefs').classList.contains('hidden')) renderPrefs();
-  if (!$('modal-help').classList.contains('hidden')) openHelp();
+  if (!$('modal-help').classList.contains('hidden')) renderGuide();
   if (!$('modal-custom').classList.contains('hidden')) renderCustom();
   $('hud-emotes').innerHTML = EMOTES.slice(0, 6).map((e, i) => `<button class="emote-btn" data-e="${i}" title="${t('Tecla {n}', { n: i + 1 })}">${ico(EMOTE_ICONS[i])}</button>`).join('');
   for (const b of $('hud-emotes').querySelectorAll('button')) b.onclick = () => app.game?.sendEmote(+b.dataset.e);
