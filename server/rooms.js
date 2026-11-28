@@ -57,7 +57,7 @@ export class RoomManager {
         break;
       }
       case 'join': {
-        const code = clean(m.code, 4).toUpperCase();
+        const code = String(m.code ?? '').replace(/\D/g, '').slice(0, 6);
         const room = this.rooms.get(code);
         if (!room) return send(c.ws, { t: 'error', msg: 'No existe ninguna sala con ese código.' });
         if (c.room === room) return room.sendRoom();
@@ -90,8 +90,8 @@ export class RoomManager {
 
   newCode() {
     for (;;) {
-      let code = '';
-      for (let i = 0; i < 4; i++) code += CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0];
+      // 6 cifras: fácil de dictar y de escribir en el móvil
+      const code = String(100000 + Math.floor(Math.random() * 900000));
       if (!this.rooms.has(code)) return code;
     }
   }
@@ -111,17 +111,37 @@ class Room {
     this.manager = manager;
     this.members = new Map();
     this.hostId = null;
-    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [] };
+    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [], teams: 'off', roulette: 'on' };
     this.game = null;
     this.timer = null;
     this.botN = 0;
+  }
+
+  teamCount() {
+    return this.settings.mode === 'versus' && ['2', '3'].includes(this.settings.teams) ? +this.settings.teams : 0;
+  }
+
+  smallestTeam() {
+    const n = this.teamCount();
+    if (!n) return 0;
+    const count = Array(n).fill(0);
+    for (const m of this.members.values()) if (m.team < n) count[m.team]++;
+    return count.indexOf(Math.min(...count));
+  }
+
+  // Reparte a todos en equipos equilibrados (personas primero, luego bots)
+  rebalance() {
+    const n = this.teamCount();
+    if (!n) return;
+    const list = [...this.members.values()].sort((a, b) => a.bot - b.bot);
+    list.forEach((m, k) => { m.team = k % n; });
   }
 
   humanCount() { let n = 0; for (const m of this.members.values()) if (!m.bot) n++; return n; }
 
   join(c) {
     c.room = this;
-    this.members.set(c.id, { id: c.id, name: c.name, look: c.look, level: c.level, ready: false, bot: false, client: c });
+    this.members.set(c.id, { id: c.id, name: c.name, look: c.look, level: c.level, ready: false, bot: false, client: c, team: this.smallestTeam() });
     if (!this.hostId) this.hostId = c.id;
     this.system(`${c.name} ha entrado en la sala`);
     this.sendRoom();
@@ -173,7 +193,7 @@ class Room {
         if (!isHost || this.game) return;
         const s = this.settings;
         const v = m.s || {};
-        if (['versus', 'coop'].includes(v.mode)) s.mode = v.mode;
+        if (['versus', 'coop'].includes(v.mode) && v.mode !== s.mode) { s.mode = v.mode; this.rebalance(); }
         if (MAP_IDS.has(v.map)) s.map = v.map;
         if ([1, 2, 3, 5].includes(+v.rounds)) s.rounds = +v.rounds;
         if ([3, 5, 8].includes(+v.waves)) s.waves = +v.waves;
@@ -182,7 +202,18 @@ class Room {
         if (['auto', 'normal', 'big'].includes(v.size)) s.size = v.size;
         if (Array.isArray(v.itemsOff)) s.itemsOff = [...new Set(v.itemsOff.filter((x) => x in ITEM_INFO))];
         if (Array.isArray(v.cursesOff)) s.cursesOff = [...new Set(v.cursesOff.filter((x) => x in CURSE_INFO))];
+        if (['on', 'off'].includes(v.roulette)) s.roulette = v.roulette;
+        if (['off', '2', '3'].includes(String(v.teams)) && String(v.teams) !== s.teams) { s.teams = String(v.teams); this.rebalance(); }
         if (['normal', 'lots', 'chaos'].includes(v.items)) s.items = v.items;
+        this.sendRoom();
+        break;
+      }
+      case 'team': {
+        const n = this.teamCount();
+        const target = this.members.get(m.id);
+        if (!n || this.game || !target) return;
+        if (target.id !== c.id && !isHost) return; // cada uno elige el suyo; el anfitrión puede mover a cualquiera
+        target.team = (((m.team | 0) % n) + n) % n;
         this.sendRoom();
         break;
       }
@@ -192,7 +223,7 @@ class Room {
         const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot ${++this.botN}`;
         const id = 'b' + nextId++;
         this.members.set(id, {
-          id, name, level: 1 + ((Math.random() * 20) | 0), ready: true, bot: true,
+          id, name, level: 1 + ((Math.random() * 20) | 0), ready: true, bot: true, team: this.smallestTeam(),
           look: { color: pickOne(BOT_COLORS), hat: pickOne(BOT_HATS), eyes: pickOne(BOT_EYES), bomb: 'clasica' },
         });
         this.system(`🤖 ${name} se une a la fiesta`);
@@ -218,6 +249,9 @@ class Room {
         if (this.settings.mode === 'versus' && this.members.size < 2) {
           return send(c.ws, { t: 'error', msg: 'Para el modo versus hacen falta al menos 2 jugadores. ¡Añade un bot!' });
         }
+        if (this.teamCount() && new Set([...this.members.values()].map((o) => o.team)).size < 2) {
+          return send(c.ws, { t: 'error', msg: 'Con equipos hacen falta jugadores en al menos 2 equipos.' });
+        }
         this.startGame();
         break;
       }
@@ -225,7 +259,7 @@ class Room {
   }
 
   startGame() {
-    const players = [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, bot: m.bot }));
+    const players = [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, bot: m.bot, team: m.team }));
     this.inGame = new Set(players.map((p) => p.id));
     this.game = new Game({
       players,
@@ -273,7 +307,7 @@ class Room {
         hostId: this.hostId,
         settings: this.settings,
         inGame: !!this.game,
-        players: [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, level: m.level, ready: m.ready, bot: m.bot })),
+        players: [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, level: m.level, ready: m.ready, bot: m.bot, team: m.team })),
       },
     });
   }

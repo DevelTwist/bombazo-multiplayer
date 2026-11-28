@@ -63,3 +63,21 @@ for (const d of ['facil', 'normal', 'dificil', 'pesadilla']) {
 }
 const t4 = run({ mode: 'versus', map: 'random', rounds: 1, waves: 3, enemies: 'on', items: 'normal', difficulty: 'pesadilla', size: 'big' });
 console.log(`pesadilla grande 6 bots: ${t4.ticks} ticks, monstruos muertos ${t4.counts.ekill} → ${t4.ended ? 'ok' : 'sin terminar'}`);
+
+// Novedades: equipos, ruleta, barco, guante y patata
+for (const extra of [
+  { map: 'barco', teams: '2', roulette: 'on' },
+  { map: 'random', teams: '3', roulette: 'on', items: 'chaos' },
+  { map: 'random', roulette: 'on', cursesOff: ['reverse', 'slow', 'diarrhea', 'tiny', 'hyper', 'nobomb'] },
+]) {
+  const players = Array.from({ length: 6 }, (_, i) => ({ id: 'b' + i, name: 'Bot' + i, look: looks, bot: true, team: i }));
+  let end = null; const mods = new Set(); const evs = {};
+  const g = new Game({ players, settings: { mode: 'versus', rounds: 2, enemies: 'on', items: 'normal', ...extra },
+    broadcast: (m) => { if (m.t === 'roundStart') mods.add(m.mod); if (m.t === 's') for (const e of m.ev) evs[e.type] = (evs[e.type] || 0) + 1; },
+    onMatchEnd: (s) => { end = s; } });
+  let t = 0;
+  for (; t < 30 * 60 * 12 && !end; t++) g.tick();
+  const ok = !!end;
+  if (!ok) process.exitCode = 1;
+  console.log(`${ok ? '✔' : '✘'} ${JSON.stringify(extra)} → ${end?.teams ? 'equipo ganador ' + end.winnerTeam : 'ganador ' + end?.winnerId}, ruleta: ${[...mods].join(',')}, inclinaciones ${evs.tilt || 0}, lanzamientos ${evs.throw || 0}, patatas ${evs.potato || 0}`);
+}

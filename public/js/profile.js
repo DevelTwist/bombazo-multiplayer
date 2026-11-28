@@ -114,6 +114,7 @@ export function xpFromMatch(summary, myId) {
   if (summary.mode === 'versus') {
     if (s.wins) lines.push([`Rondas ganadas ×${s.wins}`, s.wins * 40]);
     if (summary.winnerId === myId) lines.push(['¡Campeón de la partida!', 100]);
+    if (summary.teams && summary.winnerTeam === me.team) lines.push(['¡Tu equipo ganó la partida!', 80]);
   } else {
     if (s.waves) lines.push([`Oleadas superadas ×${s.waves}`, s.waves * 30]);
     if (summary.coop?.result === 'win') lines.push(['¡Victoria en equipo!', 150]);

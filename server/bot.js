@@ -3,9 +3,9 @@
 import { DIRS, OPP, BOMB_FUSE, FLAME_TIME, F_ICE, speedOf } from '../shared/constants.js';
 
 const rnd = Math.random;
-const GOOD_ITEMS = new Set(['bomb', 'fire', 'speed', 'kick', 'pierce', 'shield', 'remote', 'banana', 'mega']);
+const GOOD_ITEMS = new Set(['bomb', 'fire', 'speed', 'kick', 'pierce', 'shield', 'remote', 'banana', 'mega', 'glove']);
 // Casillas donde se puede parar (en el hielo no se frena)
-const canStop = (g, i) => g.floor[i] !== F_ICE;
+const canStop = (g, i) => g.floor[i] !== F_ICE || g.mod === 'pista';
 
 function unsafe(D, j, tArr, tLeave) {
   const d = D[j];
@@ -64,7 +64,7 @@ function dirToward(p, tx, ty) {
 function attackValue(g, p, ci, range) {
   const cx = ci % g.W, cy = (ci / g.W) | 0;
   let v = 0;
-  const foes = [...g.players.values()].filter((o) => o.alive && o !== p);
+  const foes = [...g.players.values()].filter((o) => o.alive && o !== p && !g.sameTeam(o, p));
   for (let d = 1; d <= 4; d++) {
     for (let r = 1; r <= range; r++) {
       const x = cx + DIRS[d].x * r, y = cy + DIRS[d].y * r;
@@ -99,7 +99,7 @@ export function botInput(g, p) {
     if (!p.ghost) return inp;
     let best = null, bd = 1e9;
     for (const o of g.players.values()) {
-      if (!o.alive) continue;
+      if (!o.alive || g.sameTeam(o, p)) continue;
       const d = Math.abs(o.x - p.x) + Math.abs(o.y - p.y);
       if (d < bd) { bd = d; best = o; }
     }
@@ -134,8 +134,31 @@ export function botInput(g, p) {
       if (b.owner !== p.id || b.dead) continue;
       const cells = g.blastCells(Math.floor(b.x), Math.floor(b.y), b.range, b.pierce);
       if (cells.includes(ci)) continue;
-      const hit = [...g.players.values()].some((o) => o.alive && o !== p && cells.includes(Math.floor(o.y) * g.W + Math.floor(o.x)));
+      const hit = [...g.players.values()].some((o) => o.alive && o !== p && !g.sameTeam(o, p) && cells.includes(Math.floor(o.y) * g.W + Math.floor(o.x)));
       if (hit) { inp.e = true; break; }
+    }
+  }
+
+  // 2b) Patata caliente: correr hacia el rival más cercano para pasársela
+  if (p.curse === 'potato') {
+    const foes = [...g.players.values()].filter((o) => o.alive && o !== p);
+    const path = bfs(g, ci, D, speed, (i) => foes.some((o) => Math.floor(o.y) * g.W + Math.floor(o.x) === i), 40, bombs);
+    if (path && path.length) inp.d = dirToCell(g, p, path[0]);
+    else if (foes.length) inp.d = dirToward(p, foes[0].x, foes[0].y);
+    return finish(p, inp);
+  }
+
+  // 2c) Guante: si hay un rival a 3-4 casillas en línea recta, le lanza una bomba
+  if (p.special === 'glove' && brain.cool <= 0 && rnd() < 0.3) {
+    for (const o of g.players.values()) {
+      if (!o.alive || o === p || g.sameTeam(o, p)) continue;
+      const dx = Math.floor(o.x) - Math.floor(p.x), dy = Math.floor(o.y) - Math.floor(p.y);
+      const dist = Math.abs(dx) + Math.abs(dy);
+      if ((dx === 0 || dy === 0) && dist >= 3 && dist <= 4) {
+        inp.d = dx > 0 ? 2 : dx < 0 ? 4 : dy > 0 ? 3 : 1; // mirar hacia él
+        if (p.dir === inp.d) { inp.e = true; brain.cool = 10; }
+        return finish(p, inp);
+      }
     }
   }
 
@@ -170,7 +193,7 @@ export function botInput(g, p) {
         g.items.some((it) => GOOD_ITEMS.has(it.type) && it.y * g.W + it.x === i) || attackValue(g, p, i, range) > 0
       ), 18, bombs);
       if (!path) {
-        const foes = [...g.players.values()].filter((o) => o.alive && o !== p);
+        const foes = [...g.players.values()].filter((o) => o.alive && o !== p && !g.sameTeam(o, p));
         path = bfs(g, ci, D, speed, (i, k) => k > 0 && foes.some((o) => Math.abs(Math.floor(o.x) - (i % g.W)) + Math.abs(Math.floor(o.y) - ((i / g.W) | 0)) <= 2), 30, bombs);
       }
     }

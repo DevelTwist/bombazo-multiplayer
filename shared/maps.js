@@ -124,6 +124,30 @@ export const MAPS = [
       '#################',
     ],
   },
+  {
+    id: 'barco',
+    name: 'Barco Pirata',
+    emoji: '⛵',
+    desc: 'Cada pocos segundos el barco se inclina y todas las bombas ruedan.',
+    theme: 'barco',
+    tilt: true,
+    enemies: ['petardero', 'chispa'],
+    rows: [
+      '#################',
+      '#S......S......S#',
+      '#.#.#.#.#.#.#.#.#',
+      '#.......,.......#',
+      '#.#.##.....##.#.#',
+      '#...#..#.#..#...#',
+      '#.#...........#.#',
+      '#...#..#.#..#...#',
+      '#.#.##.....##.#.#',
+      '#.......,.......#',
+      '#.#.#.#.#.#.#.#.#',
+      '#S......S......S#',
+      '#################',
+    ],
+  },
 ];
 
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];

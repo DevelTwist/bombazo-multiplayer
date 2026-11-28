@@ -36,7 +36,7 @@ b.send({ t: 'hello', name: '<b>Beto</b>', look: { color: 'javascript:alert(1)', 
 a.send({ t: 'create' });
 await sleep(150);
 const room = a.msgs.filter((m) => m.t === 'room').pop().room;
-check(room && room.code.length === 4, `sala creada con código ${room?.code}`);
+check(room && /^\d{6}$/.test(room.code), `sala creada con código de 6 cifras ${room?.code}`);
 b.send({ t: 'join', code: room.code });
 b.send({ t: 'join', code: 'ZZZZ' });
 await sleep(150);

@@ -1,6 +1,6 @@
 // Controlador de la app: pantallas, lobby, personalización, resultados y progreso.
 import {
-  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp,
+  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS,
 } from '/shared/constants.js';
 import { MAPS } from '/shared/maps.js';
 import { Net } from './net.js';
@@ -159,12 +159,12 @@ $('inp-name').addEventListener('change', (e) => {
 $('btn-create').onclick = () => { audio.unlock(); audio.play('ui'); net.send({ t: 'create' }); };
 $('btn-join').onclick = () => {
   audio.unlock();
-  const code = $('inp-code').value.trim().toUpperCase();
-  if (code.length !== 4) return toast('El código tiene 4 letras', 'bad');
+  const code = $('inp-code').value.replace(/\D/g, '');
+  if (code.length !== 6) return toast('El código de sala tiene 6 números', 'bad');
   net.send({ t: 'join', code });
 };
 $('inp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
-$('inp-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+$('inp-code').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
 $('btn-help').onclick = () => { audio.unlock(); openHelp(); };
 $('btn-custom').onclick = () => { audio.unlock(); openCustom(); };
 document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
@@ -177,6 +177,7 @@ function renderLobby() {
   $('room-code').textContent = r.code;
   $('pcount').textContent = `${r.players.length}/${MAX_PLAYERS}`;
 
+  const nTeams = r.settings.mode === 'versus' && ['2', '3'].includes(r.settings.teams) ? +r.settings.teams : 0;
   const slots = $('player-slots');
   slots.innerHTML = '';
   for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -187,16 +188,24 @@ function renderLobby() {
       el.innerHTML = '<div class="slot-empty">Esperando<br>Frijolito…</div>';
     } else {
       el.className = 'slot' + (p.id === app.myId ? ' me' : '') + (p.ready || p.id === r.hostId ? ' ready' : '');
+      const team = nTeams ? TEAMS[p.team % nTeams] : null;
+      const canMove = nTeams && (isHost || p.id === app.myId);
+      if (team) el.style.setProperty('--team', team.color);
       el.innerHTML = `
         <canvas class="slot-av" data-i="${i}"></canvas>
         <div class="slot-name">${p.id === r.hostId ? '👑 ' : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}</div>
         <div class="slot-lvl">Nv ${p.level} · ${esc(titleFor(p.level))}</div>
         <div class="slot-state">${p.id === r.hostId ? 'Anfitrión' : p.ready ? '✅ Listo' : '⏳ Preparándose'}</div>
+        ${team ? `<button class="slot-team" data-id="${p.id}" data-team="${p.team}" ${canMove ? '' : 'disabled'} title="${canMove ? 'Cambiar de equipo' : ''}">🚩 Equipo ${team.name}</button>` : ''}
         ${isHost && p.id !== app.myId ? `<button class="slot-kick" data-id="${p.id}" title="Echar">✕</button>` : ''}`;
+      if (team) el.classList.add('team');
     }
     slots.appendChild(el);
   }
   for (const b of slots.querySelectorAll('.slot-kick')) b.onclick = () => net.send({ t: 'kick', id: b.dataset.id });
+  for (const b of slots.querySelectorAll('.slot-team:not(:disabled)')) {
+    b.onclick = () => { audio.play('ui'); net.send({ t: 'team', id: b.dataset.id, team: (+b.dataset.team + 1) % nTeams }); };
+  }
 
   renderSettings(isHost);
   const me = r.players.find((p) => p.id === app.myId);
@@ -242,12 +251,14 @@ function renderSettings(isHost) {
   const big = s.size === 'big' || (s.size === 'auto' && n >= 5);
   html += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
   if (s.mode === 'versus') {
+    html += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
     html += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
     html += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
   } else {
     html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
   html += seg('Tamaño del mapa', 'size', [['auto', `🤖 Auto (${big ? 'grande' : 'normal'})`], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15']], s.size, isHost);
+  html += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
   html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
   const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
   html += toggleGroup('Objetos que pueden salir', 'itemsOff', ITEM_INFO, itemsOff, isHost,
@@ -399,7 +410,7 @@ function showResults(summary) {
     t.deaths += me.stats.deaths;
     t.enemies += me.stats.enemies;
     t.suicides += me.stats.suicides;
-    if (summary.winnerId === app.myId || summary.coop?.result === 'win') t.wins++;
+    if (summary.winnerId === app.myId || summary.coop?.result === 'win' || (summary.teams && me.team === summary.winnerTeam)) t.wins++;
     saveProfile(app.profile);
     hello();
   }
@@ -410,13 +421,17 @@ function showResults(summary) {
   else {
     const w = summary.players.find((p) => p.id === summary.winnerId);
     title = w ? (w.id === app.myId ? '🏆 ¡ERES EL CAMPEÓN!' : `🏆 ${esc(w.name)} es el campeón`) : '🤝 Nadie gana… ¡revancha!';
+    if (summary.teams) {
+      const wt = summary.winnerTeam;
+      title = wt === null || wt === undefined ? '🤝 Empate entre equipos… ¡revancha!' : `🏆 ¡Gana el equipo ${TEAMS[wt].name}!`;
+    }
   }
   const ranked = [...summary.players].sort((a, b) => b.stats.wins - a.stats.wins || b.stats.kills - a.stats.kills || b.stats.enemies - a.stats.enemies || a.stats.deaths - b.stats.deaths);
   const rows = ranked.map((p, i) => `
     <div class="res-row${p.id === app.myId ? ' me' : ''}">
       <span class="res-pos">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
       <canvas class="res-av" data-id="${p.id}"></canvas>
-      <span class="res-name">${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>
+      <span class="res-name">${summary.teams ? `<i class="team-dot" style="background:${TEAMS[p.team]?.color}"></i>` : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>
       <span class="res-stats">${summary.mode === 'versus' ? `<b>★${p.stats.wins}</b>` : `<b>🌊${p.stats.waves}</b>`} · 🎯${p.stats.kills} · 💀${p.stats.deaths} · 👾${p.stats.enemies}</span>
     </div>`).join('');
   const aw = awards(summary).map(([icon, name, who, why]) => `<div class="award"><span class="aw-icon">${icon}</span><div><b>${name}</b><br>${esc(who)} <small>(${why})</small></div></div>`).join('');
@@ -577,7 +592,7 @@ requestAnimationFrame(animate);
 })();
 
 showScreen('home');
-if (app.pendingJoin) $('inp-code').value = app.pendingJoin.toUpperCase();
+if (app.pendingJoin) $('inp-code').value = app.pendingJoin.replace(/\D/g, '').slice(0, 6);
 void drawFrijolito;
 
 // Iconos propios en lugar de emojis en todo el HTML estático, y favicon del juego

@@ -135,8 +135,9 @@ class AudioFX {
       { root: [0, 5, -2, 3], scale: [0, 4, 7, 11] },
       { root: [0, 1, 0, -2], scale: [0, 3, 6, 10] },
       { root: [0, 3, 5, 8], scale: [0, 5, 7, 12] },
+      { root: [0, 5, -2, 0], scale: [0, 3, 7, 12] }, // barco: aire de canción marinera
     ];
-    const song = songs[this.song % songs.length];
+    const song = songs[((this.song % songs.length) + songs.length) % songs.length];
     const bar = Math.floor(i / 16);
     const base = 110 * Math.pow(2, song.root[bar] / 12);
     const play = (f, dur, type, vol) => {

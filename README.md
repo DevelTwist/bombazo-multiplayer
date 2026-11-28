@@ -96,7 +96,24 @@ El número de monstruos depende de la dificultad **y** de cuántos jugadores hay
 
 La vida del jefe también escala con jugadores y dificultad.
 
+### Salas
+Cada sala tiene un **código de 6 números** (fácil de dictar). El anfitrión elige modo, mapa, dificultad,
+equipos, ruleta, cantidad de objetos y **qué objetos y maldiciones pueden salir** (con atajos
+Todos / Clásico / Ninguno).
+
+### Equipos
+En versus se puede jugar en **2 o 3 equipos**. Se reparten solos y cada uno puede cambiarse de
+equipo con un clic en su ficha. No hay fuego amigo entre compañeros (tu propia bomba sí te daña) y los
+fantasmas no asustan a su equipo. Gana el último equipo con alguien en pie.
+
+### Ruleta de ronda
+Cada ronda puede traer una sorpresa: Bombas gigantes, Turbo, Pista de hielo, Lluvia de regalos,
+Mecha corta, Fútbol bomba (todos con patada) o Apagón (solo ves lo que tienes cerca).
+
 ### Mecánicas propias
+- 🥔 **Patata caliente**: maldición que explota a los 8 s; pásasela a otro tocándole.
+- 🧈 **Pies de mantequilla**: maldición que te hace resbalar como en hielo en todo el mapa.
+- 🧤 **Guante**: especial que lanza tu bomba 3 casillas por encima de muros y cajas.
 - 👻 **Fantasmas vengativos**: al morir sigues jugando; si tocas a un vivo le das un susto
   (controles invertidos o lentitud). El asustado queda inmune 7 s y, cuantos más fantasmas hay,
   más tardan en recargar. **Una explosión o un escudo espantan al fantasma** a una esquina del mapa.
@@ -108,7 +125,8 @@ La vida del jefe también escala con jugadores y dificultad.
 
 ### Mapas
 🌳 Patio de Recreo · 🧊 Glaciar Resbalín (hielo) · 🏭 Fábrica Loca (cintas) ·
-🌋 Volcán Cosquillas (grietas de lava) · 🌀 Jardín Cuántico (portales y hierba alta para esconderse).
+🌋 Volcán Cosquillas (grietas de lava) · 🌀 Jardín Cuántico (portales y hierba alta para esconderse) ·
+⛵ Barco Pirata (cada pocos segundos se inclina y todas las bombas ruedan).
 
 ### Monstruos
 Chispa · Tragón (se come tus bombas y al tercero eructa una explosión) · Espectro (atraviesa

@@ -47,7 +47,7 @@ function star(x, y, r1, r2, n, fill, rot = -P / 2, stroke = true) {
   poly(pts, fill, stroke);
 }
 function text(s, x, y, size, fill) {
-  C.font = `700 ${size}px Fredoka, 'Arial Rounded MT Bold', system-ui, sans-serif`;
+  C.font = `${size}px 'Lilita One', 'Arial Rounded MT Bold', system-ui, sans-serif`;
   C.textAlign = 'center'; C.textBaseline = 'middle';
   C.lineJoin = 'round';
   C.strokeStyle = INK; C.lineWidth = LW; C.strokeText(s, x, y);
@@ -179,6 +179,52 @@ const ICONS = {
     ellipse(-12, -4, 9, 10, INK, false); ellipse(12, -4, 9, 10, INK, false);
     poly([[0, 8], [-5, 16], [5, 16]], INK, false);
     for (const x of [-10, 0, 10]) line([[x, 24], [x, 32]], INK, 4);
+  },
+  glove: () => {
+    rrect(-30, 14, 52, 26, 8, '#c2410c');
+    path('M-28,16 L-28,-14 C-28,-22 -18,-22 -18,-14 L-18,-30 C-18,-38 -6,-38 -6,-30 L-6,-36 C-6,-44 6,-44 6,-36 L6,-30 C6,-38 18,-38 18,-30 L18,4 C24,-6 36,-4 32,8 L20,22 Z', grad(0, -44, 0, 22, ['#ffa94d', '#e8590c']));
+    line([[-18, -14], [-18, 2]], 'rgba(0,0,0,.25)', 3); line([[-6, -26], [-6, 2]], 'rgba(0,0,0,.25)', 3); line([[6, -26], [6, 2]], 'rgba(0,0,0,.25)', 3);
+    gloss(-20, -16, 4, 8);
+    star(36, -30, 10, 4, 5, '#ffd43b', 0.3);
+  },
+  potato: (t) => {
+    const sh = Math.sin(t * 30) * 2;
+    ellipse(sh, 6, 38, 30, rgrad(sh, 6, 38, ['#f2c48d', '#c98b4b', '#8d5a2b']), true, -0.25);
+    for (const [x, y] of [[-14, -4], [10, 14], [16, -8], [-6, 18]]) circle(x + sh, y, 3, '#7a4a1f', false);
+    for (let k = 0; k < 3; k++) { const ph = (t * 1.4 + k / 3) % 1; begin(); C.moveTo(-14 + k * 14, -24 - ph * 18); C.quadraticCurveTo(-8 + k * 14, -30 - ph * 18, -14 + k * 14, -36 - ph * 18); C.strokeStyle = `rgba(255,120,60,${1 - ph})`; C.lineWidth = 4; C.stroke(); }
+    gloss(-12 + sh, -6, 9, 5);
+  },
+  butter: () => {
+    path('M-40,10 L-8,-14 L40,-6 L40,14 L8,38 L-40,30 Z', '#ffe066');
+    path('M-40,10 L-8,-14 L40,-6 L8,18 Z', '#fff3a3');
+    line([[8, 18], [8, 38]], INK, 4);
+    ellipse(-18, 40, 14, 4, 'rgba(255,224,102,.6)', false);
+    gloss(-4, -4, 10, 4);
+  },
+  ship: () => {
+    line([[0, -44], [0, 14]], INK, 6);
+    path('M4,-40 C28,-30 30,-6 4,4 Z', '#f8f0ff');
+    path('M-4,-34 C-22,-24 -22,-6 -4,0 Z', '#ff8787');
+    path('M-44,12 L44,12 L34,36 L-34,36 Z', grad(0, 12, 0, 36, ['#c47a3d', '#7a4a1f']));
+    for (const x of [-20, 0, 20]) circle(x, 24, 3.5, INK, false);
+    line([[-46, 42], [46, 42]], '#74c0fc', 5);
+  },
+  roulette: (t) => {
+    circle(0, 0, 42, '#2a1446');
+    for (let k = 0; k < 8; k++) {
+      begin(); C.moveTo(0, 0); C.arc(0, 0, 38, t + (k * P) / 4, t + ((k + 1) * P) / 4); C.closePath();
+      C.fillStyle = ['#ff5c5c', '#ffd43b', '#4dabf7', '#51cf66'][k % 4]; C.fill();
+    }
+    circle(0, 0, 10, '#fff');
+    poly([[0, -50], [-8, -36], [8, -36]], '#fff');
+  },
+  moon: () => {
+    path('M10,-42 C-20,-40 -38,-16 -34,10 C-30,34 -4,48 22,40 C-2,32 -14,10 -8,-12 C-4,-28 6,-38 10,-42 Z', grad(0, -42, 0, 42, ['#fff3bf', '#ffd43b']));
+    star(26, -20, 8, 3, 4, '#fff3bf', 0, false); star(32, 8, 5, 2, 4, '#fff3bf', 0, false);
+  },
+  flag: () => {
+    line([[-26, -42], [-26, 44]], INK, 8); line([[-26, -42], [-26, 44]], '#adb5bd', 3);
+    path('M-24,-40 C-4,-48 10,-30 34,-38 L34,6 C10,14 -4,-4 -24,4 Z', grad(-24, 0, 34, 0, ['#ff8787', '#e03131']));
   },
   gift: () => {
     rrect(-34, -8, 68, 48, 6, grad(0, -8, 0, 40, ['#ff8787', '#e03131']));
@@ -515,7 +561,7 @@ const EMOJI = {
   '✋': 'hand', '🙅': 'cross', '💬': 'chat', '⚔': 'swords', '🤝': 'team', '👾': 'monster', '🌊': 'wave', '⏳': 'hourglass',
   '⚠': 'warning', '🎯': 'target', '🥇': 'medal1', '🥈': 'medal2', '🥉': 'medal3', '🔒': 'lock', '🔓': 'unlock',
   '🎮': 'gamepad', '📱': 'phone', '👀': 'eye', '🎲': 'dice', '🌳': 'tree', '🧊': 'ice', '🏭': 'factory', '🌋': 'volcano',
-  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🧨': 'boom', '🟢': 'dot_green',
+  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🧨': 'boom', '🧤': 'glove', '🥔': 'potato', '🧈': 'butter', '⛵': 'ship', '🎰': 'roulette', '🌙': 'moon', '🚩': 'flag', '🟢': 'dot_green',
   '🔴': 'dot_red', '🍞': null, '🍿': null, '💅': null, '⚽': null,
 };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

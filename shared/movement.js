@@ -110,14 +110,16 @@ export function movePlayer(world, p, inDir, dt) {
   let d = inDir || 0;
   if (d && p.curse === 'reverse') d = ((d + 1) % 4) + 1;
   const fl = world.floor(Math.floor(p.x), Math.floor(p.y));
+  // Hielo real, o maldición de pies de mantequilla (todo resbala)
+  const icy = fl === F_ICE || p.curse === 'butter';
   let speed = speedOf(p);
 
   if (p.slip) {
     d = p.slip;
     speed = SLIP_SPEED;
-  } else if (fl === F_ICE) {
+  } else if (icy) {
     if (!d) d = p.lastDir || 0;
-    speed *= ICE_BOOST;
+    if (fl === F_ICE) speed *= ICE_BOOST;
   } else if (p.curse === 'hyper' && !d) {
     d = p.lastDir || p.dir || 0;
   }
@@ -133,9 +135,9 @@ export function movePlayer(world, p, inDir, dt) {
     if (moved) p.lastDir = d;
     else {
       p.slip = 0;
-      if (fl === F_ICE) p.lastDir = 0;
+      if (icy) p.lastDir = 0;
     }
-  } else if (p.lastDir && fl !== F_ICE && !convDir(fl)) {
+  } else if (p.lastDir && !icy && !convDir(fl)) {
     // Sin tecla pulsada: terminar el paso y quedar centrado en una casilla.
     p.moving = snapToCell(world, p, speed * dt);
   } else p.moving = false;

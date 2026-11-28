@@ -58,17 +58,38 @@ export const ITEM_INFO = {
   remote: { icon: '📡', name: 'Detonador', desc: 'Especial: explota tus bombas cuando quieras', color: '#1d4ed8' },
   banana: { icon: '🍌', name: 'Plátanos', desc: 'Especial: 3 cáscaras. Quien las pisa sale patinando', color: '#a16207' },
   mega: { icon: '☢️', name: 'Megabomba', desc: 'Especial: bomba gigante que lo atraviesa todo', color: '#b91c1c' },
+  glove: { icon: '🧤', name: 'Guante', desc: 'Especial: lanza bombas por encima de muros y cajas', color: '#c2410c' },
   skull: { icon: '💀', name: 'Maldición', desc: 'Algo malo te pasará… pásasela a otro tocándole', color: '#4c1d95' },
 };
 
 export const CURSE_INFO = {
-  reverse: { icon: '🔄', name: 'Controles al revés' },
-  slow: { icon: '🐌', name: 'Modo caracol' },
-  diarrhea: { icon: '💩', name: 'Diarrea explosiva' },
-  tiny: { icon: '🤏', name: 'Fuego enano' },
-  hyper: { icon: '⚡', name: 'Hiperactivo' },
-  nobomb: { icon: '🚫', name: 'Estreñimiento' },
+  reverse: { icon: '🔄', name: 'Controles al revés', desc: 'Arriba es abajo y derecha es izquierda' },
+  slow: { icon: '🐌', name: 'Modo caracol', desc: 'Vas lentísimo' },
+  diarrhea: { icon: '💩', name: 'Diarrea explosiva', desc: 'Vas soltando bombas sin querer' },
+  tiny: { icon: '🤏', name: 'Fuego enano', desc: 'Tus bombas solo alcanzan 1 casilla' },
+  hyper: { icon: '⚡', name: 'Hiperactivo', desc: 'Velocidad máxima y no puedes parar' },
+  nobomb: { icon: '🚫', name: 'Estreñimiento', desc: 'No puedes poner bombas' },
+  potato: { icon: '🥔', name: 'Patata caliente', desc: 'Explota en 8 s: pásasela a otro tocándole' },
+  butter: { icon: '🧈', name: 'Pies de mantequilla', desc: 'Resbalas como en hielo en todo el mapa' },
 };
+export const POTATO_TIME = 8;
+
+// Ruleta: un modificador al azar en cada ronda.
+export const MODIFIERS = {
+  gigantes: { icon: '💥', name: 'Bombas gigantes', desc: 'Todas las explosiones tienen +2 de alcance' },
+  turbo: { icon: '👟', name: 'Turbo', desc: 'Todo el mundo empieza supersónico' },
+  pista: { icon: '🧊', name: 'Pista de hielo', desc: 'Todo el suelo resbala' },
+  lluvia: { icon: '🎁', name: 'Lluvia de regalos', desc: 'Caen bombas del cielo desde el principio' },
+  mecha: { icon: '⏳', name: 'Mecha corta', desc: 'Las bombas explotan mucho antes' },
+  futbol: { icon: '🦵', name: 'Fútbol bomba', desc: 'Todos empiezan con patada y 3 bombas' },
+  apagon: { icon: '🌙', name: 'Apagón', desc: 'Solo ves lo que tienes cerca' },
+};
+
+export const TEAMS = [
+  { name: 'Rojo', color: '#ff5c5c' },
+  { name: 'Azul', color: '#4dabf7' },
+  { name: 'Verde', color: '#51cf66' },
+];
 
 export const ENEMY_INFO = {
   chispa: { name: 'Chispa', desc: 'Bolita eléctrica que deambula sin rumbo. No la toques.' },

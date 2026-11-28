@@ -4,18 +4,20 @@ import {
   W, H, DT, TICK_RATE, DIRS, T_WALL, T_CRATE, F_LAVA, F_PORTAL, F_NONE, convDir,
   BOMB_FUSE, FLAME_TIME, MAX_BOMBS, MAX_FIRE, MAX_SPEED_LVL, ROUND_TIME, CURSE_TIME,
   CONV_SPEED, KICK_SPEED, EMOTES, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp,
+  CURSE_INFO, MODIFIERS, POTATO_TIME, F_ICE,
 } from '../shared/constants.js';
 import { MAPS, mapById, parseMap } from '../shared/maps.js';
 import { movePlayer } from '../shared/movement.js';
 import { botInput } from './bot.js';
 
 const FLAME_TICKS = Math.round(FLAME_TIME * TICK_RATE);
-const CURSES = ['reverse', 'slow', 'diarrhea', 'tiny', 'hyper', 'nobomb'];
+const CURSES = Object.keys(CURSE_INFO);
 const POWERUPS = new Set(['bomb', 'fire', 'speed', 'kick', 'pierce', 'shield']);
 const ITEM_TABLE = {
-  normal: [['bomb', 22], ['fire', 22], ['speed', 14], ['kick', 7], ['pierce', 4], ['shield', 6], ['remote', 4], ['banana', 6], ['mega', 3], ['skull', 7]],
-  chaos: [['bomb', 16], ['fire', 16], ['speed', 10], ['kick', 8], ['pierce', 6], ['shield', 6], ['remote', 7], ['banana', 10], ['mega', 7], ['skull', 12]],
+  normal: [['bomb', 22], ['fire', 22], ['speed', 14], ['kick', 7], ['pierce', 4], ['shield', 6], ['remote', 4], ['banana', 6], ['mega', 3], ['glove', 5], ['skull', 7]],
+  chaos: [['bomb', 16], ['fire', 16], ['speed', 10], ['kick', 8], ['pierce', 6], ['shield', 6], ['remote', 7], ['banana', 10], ['mega', 7], ['glove', 8], ['skull', 12]],
 };
+const MOD_IDS = Object.keys(MODIFIERS);
 const ITEM_CHANCE = { normal: 0.38, lots: 0.6, chaos: 0.7 };
 const ENEMY_DEF = {
   chispa: { hp: 1, speed: 2.3 },
@@ -28,6 +30,15 @@ const ENEMY_DEF = {
 const rnd = Math.random;
 const pick = (a) => a[(rnd() * a.length) | 0];
 const r3 = (v) => Math.round(v * 1000) / 1000;
+
+// Reparte jugadores ordenados por equipo alternando equipos: R, A, V, R, A, V…
+function interleave(sorted, teams) {
+  const byTeam = Array.from({ length: teams }, () => []);
+  for (const p of sorted) byTeam[p.team].push(p);
+  const out = [];
+  for (let k = 0; out.length < sorted.length; k++) for (const t of byTeam) if (t[k]) out.push(t[k]);
+  return out;
+}
 
 function weighted(table) {
   const total = table.reduce((s, [, w]) => s + w, 0);
@@ -45,7 +56,15 @@ export class Game {
     this.tickN = 0;
     this.nid = 1;
     this.players = new Map();
-    for (const pl of players) this.players.set(pl.id, this.makePlayer(pl));
+    // Equipos (solo en versus): 0 = sin equipos, 2 o 3 equipos
+    this.teams = this.mode === 'versus' && ['2', '3'].includes(String(settings.teams)) ? +settings.teams : 0;
+    this.teamWins = Array(this.teams).fill(0);
+    for (const pl of players) {
+      const p = this.makePlayer(pl);
+      p.team = this.teams ? Math.abs(pl.team | 0) % this.teams : -1;
+      this.players.set(pl.id, p);
+    }
+    this.lastMod = null;
     // Objetos y maldiciones elegidos en la sala (por defecto, todos)
     const itemsOff = new Set(settings.itemsOff || []);
     this.curseList = CURSES.filter((c) => !(settings.cursesOff || []).includes(c));
@@ -54,7 +73,7 @@ export class Game {
     this.dropTable = this.itemTable.filter(([t]) => t !== 'skull');
     // Los sustos de fantasma usan las maldiciones suaves activadas; si no hay, cualquier activada
     const mild = this.curseList.filter((c) => c === 'reverse' || c === 'slow');
-    this.booCurses = mild.length ? mild : this.curseList.filter((c) => c !== 'hyper' && c !== 'diarrhea');
+    this.booCurses = mild.length ? mild : this.curseList.filter((c) => !['hyper', 'diarrhea', 'potato'].includes(c));
     this.round = 0;
     this.matchOver = false;
     this.finished = false;
@@ -62,6 +81,7 @@ export class Game {
   }
 
   id() { return this.nid++; }
+  sameTeam(a, b) { return this.teams > 0 && a && b && a !== b && a.team === b.team; }
   ev(e) { this.events.push(e); }
   cellOf(o) { return Math.floor(o.y) * this.W + Math.floor(o.x); }
 
@@ -129,8 +149,29 @@ export class Game {
         return j === undefined ? null : { x: j % this.W, y: (j / this.W) | 0 };
       },
     };
-    let k = 0;
-    for (const p of this.players.values()) this.resetPlayer(p, this.spawns[k++ % this.spawns.length]);
+    // Ruleta de ronda: un modificador distinto al de la ronda anterior
+    this.mod = null;
+    if (s.roulette !== 'off') {
+      const pool = MOD_IDS.filter((m) => m !== this.lastMod && !(m === 'lluvia' && this.mode === 'coop'));
+      this.mod = pick(pool);
+      this.lastMod = this.mod;
+    }
+    if (this.mod === 'pista') {
+      for (let i = 0; i < this.W * this.H; i++) if (this.floor[i] === F_NONE && this.grid[i] !== T_WALL) this.floor[i] = F_ICE;
+    }
+    this.fuse = this.mod === 'mecha' ? 1.6 : BOMB_FUSE;
+    // Barco: se inclina cada pocos segundos y las bombas ruedan
+    this.tilt = this.mapDef.tilt ? { t: 12 + rnd() * 5, warn: false, dir: 0 } : null;
+
+    // Salidas: con equipos, los compañeros empiezan repartidos entre los rivales
+    const order = [...this.players.values()];
+    if (this.teams) order.sort((a, b) => a.team - b.team);
+    const teamOrder = this.teams ? interleave(order, this.teams) : order;
+    teamOrder.forEach((p, k) => this.resetPlayer(p, this.spawns[k % this.spawns.length]));
+    for (const p of this.players.values()) {
+      if (this.mod === 'turbo') p.speedLvl = 4;
+      if (this.mod === 'futbol') { p.kick = true; p.bombs = 3; }
+    }
 
     if (this.mode === 'versus') {
       this.versusEnemies = s.enemies === 'off' || s.enemies === 'none' ? 0 : versusEnemyCount(s.difficulty, this.players.size);
@@ -155,8 +196,11 @@ export class Game {
       grid: this.grid.join(''),
       floor: this.floor,
       portals: this.portals,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, look: p.look, bot: p.bot, wins: p.stats.wins })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, look: p.look, bot: p.bot, wins: p.stats.wins, team: p.team })),
       items: this.items.map((it) => [it.id, it.x, it.y, it.type]),
+      mod: this.mod,
+      teams: this.teams,
+      teamWins: this.teamWins,
     };
   }
 
@@ -281,7 +325,15 @@ export class Game {
       if (p.emoteCd > 0) p.emoteCd--;
       if (p.inv > 0) p.inv--;
       if (p.curseLock > 0) p.curseLock--;
-      if (p.curse) { p.curseT -= DT; if (p.curseT <= 0) { p.curse = null; this.ev({ type: 'uncurse', id: p.id }); } }
+      if (p.curse) {
+        p.curseT -= DT;
+        if (p.curseT <= 0) {
+          const wasPotato = p.curse === 'potato';
+          p.curse = null;
+          this.ev({ type: 'uncurse', id: p.id });
+          if (wasPotato && p.alive) this.explodePotato(p);
+        }
+      }
       if (p.booCd > 0) p.booCd -= DT;
       if (p.booImmune > 0) p.booImmune -= DT;
 
@@ -302,6 +354,7 @@ export class Game {
     this.updateEnemies();
     this.updateVents();
     this.updateSky();
+    this.updateTilt();
     this.checkContacts();
     this.checkEnd();
   }
@@ -331,27 +384,75 @@ export class Game {
 
   // ---------- Bombas ----------
   bombAtCell(x, y) {
-    for (const b of this.bombs) if (!b.dead && Math.floor(b.x) === x && Math.floor(b.y) === y) return b;
+    for (const b of this.bombs) if (!b.dead && !b.fly && Math.floor(b.x) === x && Math.floor(b.y) === y) return b;
     return null;
   }
   bombAtIdx(i) { return this.bombAtCell(i % this.W, (i / this.W) | 0); }
 
   placeBomb(p, auto) {
-    if (p.curse === 'nobomb') return;
+    if (p.curse === 'nobomb') return null;
     const cx = Math.floor(p.x), cy = Math.floor(p.y);
-    if (this.grid[cy * this.W + cx] !== 0 || this.bombAtCell(cx, cy)) return;
+    if (this.grid[cy * this.W + cx] !== 0 || this.bombAtCell(cx, cy)) return null;
     let mine = 0;
     for (const b of this.bombs) if (b.owner === p.id && !b.mega && !b.dead) mine++;
-    if (mine >= p.bombs) return;
+    if (mine >= p.bombs) return null;
     const remote = p.special === 'remote';
-    this.bombs.push({
+    const b = {
       id: this.id(), owner: p.id, x: cx + 0.5, y: cy + 0.5,
-      timer: remote ? 12 : BOMB_FUSE, fuse: remote ? 12 : BOMB_FUSE,
-      range: p.curse === 'tiny' ? 1 : p.fire, pierce: p.pierce, remote, mega: false,
+      timer: remote ? 12 : this.fuse, fuse: remote ? 12 : this.fuse,
+      range: (p.curse === 'tiny' ? 1 : p.fire) + (this.mod === 'gigantes' ? 2 : 0), pierce: p.pierce, remote, mega: false,
       mv: 0, sp: 0, conv: false, plock: false, skin: p.look.bomb, dead: false,
-    });
+    };
+    this.bombs.push(b);
     p.stats.bombs++;
     this.ev({ type: 'place', x: cx, y: cy, auto: !!auto });
+    return b;
+  }
+
+  // Guante: lanza la bomba de tu casilla (o una nueva) 3 casillas por encima de todo.
+  throwBomb(p) {
+    const cx = Math.floor(p.x), cy = Math.floor(p.y);
+    const v = DIRS[p.dir || 3];
+    let b = this.bombAtCell(cx, cy);
+    if (b && (b.mv || b.fly)) return;
+    const land = this.landingCell(cx, cy, v, 3);
+    if (!land) return; // no hay dónde caer: no se lanza ni se pone bomba
+    if (!b) b = this.placeBomb(p, false);
+    if (!b) return;
+    const dist = Math.abs(land.x - cx) + Math.abs(land.y - cy);
+    b.fly = { fx: cx + 0.5, fy: cy + 0.5, tx: land.x + 0.5, ty: land.y + 0.5, t: 0, dur: Math.max(0.35, dist * 0.11), v };
+    this.ev({ type: 'throw', id: p.id, x: cx, y: cy });
+  }
+
+  // Primera casilla libre a partir de `from` casillas en la dirección v (si no, la última libre antes).
+  landingCell(cx, cy, v, from) {
+    const free = (x, y) => x > 0 && y > 0 && x < this.W - 1 && y < this.H - 1 && this.grid[y * this.W + x] === 0 && !this.bombAtCell(x, y);
+    for (let k = from; k <= from + 5; k++) {
+      const x = cx + v.x * k, y = cy + v.y * k;
+      if (x <= 0 || y <= 0 || x >= this.W - 1 || y >= this.H - 1) break;
+      if (free(x, y)) return { x, y };
+    }
+    for (let k = from - 1; k >= 1; k--) if (free(cx + v.x * k, cy + v.y * k)) return { x: cx + v.x * k, y: cy + v.y * k };
+    return null;
+  }
+
+  updateFlying(b) {
+    const f = b.fly;
+    f.t += DT / f.dur;
+    if (f.t < 1) {
+      b.x = f.fx + (f.tx - f.fx) * f.t;
+      b.y = f.fy + (f.ty - f.fy) * f.t;
+      return;
+    }
+    // Aterriza; si la casilla se ha ocupado, rebota una más
+    const tx = Math.floor(f.tx), ty = Math.floor(f.ty);
+    b.fly = null;
+    b.x = f.tx; b.y = f.ty;
+    if (this.grid[ty * this.W + tx] !== 0 || this.bombs.some((o) => o !== b && !o.dead && !o.fly && Math.floor(o.x) === tx && Math.floor(o.y) === ty)) {
+      const land = this.landingCell(tx, ty, f.v, 1);
+      if (land) { b.fly = { fx: b.x, fy: b.y, tx: land.x + 0.5, ty: land.y + 0.5, t: 0, dur: 0.25, v: f.v }; return; }
+    }
+    this.ev({ type: 'land', x: tx, y: ty });
   }
 
   useSpecial(p) {
@@ -366,10 +467,12 @@ export class Game {
       p.charges--;
       if (p.charges <= 0) p.special = null;
       this.ev({ type: 'peel', x: cx, y: cy });
+    } else if (p.special === 'glove') {
+      this.throwBomb(p);
     } else if (p.special === 'mega') {
       if (this.grid[ci] !== 0 || this.bombAtCell(cx, cy)) return;
       this.bombs.push({
-        id: this.id(), owner: p.id, x: cx + 0.5, y: cy + 0.5, timer: BOMB_FUSE + 0.4, fuse: BOMB_FUSE + 0.4,
+        id: this.id(), owner: p.id, x: cx + 0.5, y: cy + 0.5, timer: this.fuse + 0.4, fuse: this.fuse + 0.4,
         range: 8, pierce: true, remote: false, mega: true, mv: 0, sp: 0, conv: false, plock: false,
         skin: p.look.bomb, dead: false,
       });
@@ -432,6 +535,7 @@ export class Game {
   updateBombs() {
     for (const b of this.bombs) {
       if (b.dead) continue;
+      if (b.fly) { this.updateFlying(b); continue; } // la mecha se pausa en el aire
       if (b.mv) this.moveBomb(b);
       else {
         const cd = convDir(this.floor[this.cellOf(b)]);
@@ -439,7 +543,7 @@ export class Game {
       }
       b.timer -= DT;
     }
-    for (const b of this.bombs) if (!b.dead && b.timer <= 0) this.explodeBomb(b);
+    for (const b of this.bombs) if (!b.dead && !b.fly && b.timer <= 0) this.explodeBomb(b);
     this.bombs = this.bombs.filter((b) => !b.dead);
   }
 
@@ -448,6 +552,35 @@ export class Game {
     const src = { pid: b.owner && this.players.has(b.owner) ? b.owner : null, kind: b.kind || 'bomb' };
     if (b.owner && !src.pid) src.kind = 'ghostbomb';
     this.explosionAt(Math.floor(b.x), Math.floor(b.y), b.range, b.pierce, src, b.mega ? 'mega' : 'normal');
+  }
+
+  // Patata caliente: explota en quien la tenga. El mérito es de quien se la pasó (si no es compañero).
+  explodePotato(p) {
+    const from = p.potatoFrom ? this.players.get(p.potatoFrom) : null;
+    const pid = from && !this.sameTeam(from, p) ? from.id : null;
+    this.ev({ type: 'potato', id: p.id });
+    this.explosionAt(Math.floor(p.x), Math.floor(p.y), 2, false, { pid, kind: 'potato', forced: p.id }, 'mega');
+  }
+
+  // Barco: aviso, inclinación y todas las bombas ruedan hacia ese lado
+  updateTilt() {
+    const tl = this.tilt;
+    if (!tl) return;
+    tl.t -= DT;
+    if (!tl.warn && tl.t < 2) {
+      tl.warn = true;
+      tl.dir = rnd() < 0.5 ? 2 : 4;
+      this.ev({ type: 'tiltWarn', dir: tl.dir });
+    }
+    if (tl.t <= 0) {
+      let n = 0;
+      for (const b of this.bombs) {
+        if (b.dead || b.fly || b.mv) continue;
+        if (!this.bombBlocked(b, tl.dir)) { b.mv = tl.dir; b.sp = 4.5; b.conv = false; n++; }
+      }
+      this.ev({ type: 'tilt', dir: tl.dir, n });
+      tl.t = 14 + rnd() * 6; tl.warn = false;
+    }
   }
 
   blastCells(cx, cy, range, pierce) {
@@ -530,7 +663,13 @@ export class Game {
       case 'remote': p.special = 'remote'; p.charges = 0; break;
       case 'banana': p.special = 'banana'; p.charges = 3; break;
       case 'mega': p.special = 'mega'; p.charges = 1; break;
-      case 'skull': if (this.curseList.length) this.curse(p, pick(this.curseList), CURSE_TIME); break;
+      case 'skull': {
+        if (!this.curseList.length) break;
+        const c = pick(this.curseList);
+        p.potatoFrom = null;
+        this.curse(p, c, c === 'potato' ? POTATO_TIME : CURSE_TIME);
+        break;
+      }
     }
     if (POWERUPS.has(it.type)) p.collected.push(it.type);
     this.ev({ type: 'pick', id: p.id, it: it.type, x: it.x, y: it.y });
@@ -557,6 +696,8 @@ export class Game {
   // ---------- Daño ----------
   hurtPlayer(p, src) {
     if (!p.alive || p.inv > 0) return;
+    // Sin fuego amigo entre compañeros de equipo (tu propia bomba sí te daña)
+    if (src.pid && src.pid !== p.id && this.sameTeam(this.players.get(src.pid), p)) return;
     if (p.shield) {
       p.shield = false; p.inv = 50;
       this.ev({ type: 'shield', id: p.id });
@@ -598,10 +739,11 @@ export class Game {
         if (a === b || Math.abs(a.x - b.x) > 0.65 || Math.abs(a.y - b.y) > 0.65) continue;
         if (a.alive && b.alive && a.curse && !b.curse && a.curseLock <= 0 && b.curseLock <= 0) {
           this.curse(b, a.curse, a.curseT);
+          if (a.curse === 'potato') b.potatoFrom = a.id;
           a.curse = null; a.curseLock = 30;
-          this.ev({ type: 'pass', from: a.id, to: b.id });
+          this.ev({ type: 'pass', from: a.id, to: b.id, c: b.curse });
         }
-        if (a.ghost && b.alive && a.booCd <= 0 && b.inv <= 0 && this.booCurses.length) {
+        if (a.ghost && b.alive && a.booCd <= 0 && b.inv <= 0 && this.booCurses.length && !this.sameTeam(a, b)) {
           if (b.shield) { this.scareGhost(a, b.x, b.y, b.id); continue; } // el escudo espanta
           if (b.booImmune > 0 || b.curse) continue; // recién asustado o ya maldito
           const ghosts = list.filter((g) => g.ghost).length;
@@ -869,14 +1011,24 @@ export class Game {
     if (!this.sudden) {
       this.timeLeft -= DT;
       if (this.timeLeft <= 0) { this.timeLeft = 0; this.sudden = true; this.ev({ type: 'sudden' }); }
-      return;
+      if (this.mod !== 'lluvia') return; // la ruleta "Lluvia de regalos" la adelanta (más suave)
     }
-    this.suddenT += DT;
+    if (this.sudden) this.suddenT += DT;
     this.skyT -= DT;
     if (this.skyT <= 0) {
-      this.skyT = Math.max(0.35, 1.8 - this.suddenT * 0.05);
+      this.skyT = this.sudden ? Math.max(0.35, 1.8 - this.suddenT * 0.05) : 2.6;
+      // En muerte súbita los regalos persiguen cada vez más a los vivos, para que la ronda acabe
+      const aim = this.sudden ? Math.min(0.85, 0.45 + this.suddenT * 0.01) : 0.2;
+      const alive = [...this.players.values()].filter((p) => p.alive);
+      const target = alive.length && rnd() < aim ? pick(alive) : null;
       for (let tries = 0; tries < 30; tries++) {
-        const i = (rnd() * this.W * this.H) | 0;
+        let i = (rnd() * this.W * this.H) | 0;
+        if (target) {
+          const ox = tries < 3 ? 0 : ((rnd() * 3) | 0) - 1, oy = tries < 3 ? 0 : ((rnd() * 3) | 0) - 1;
+          const x = Math.floor(target.x) + ox, y = Math.floor(target.y) + oy;
+          if (x < 0 || y < 0 || x >= this.W || y >= this.H) continue;
+          i = y * this.W + x;
+        }
         if (this.grid[i] !== 0 || this.bombAtIdx(i) || this.shadows.some((s) => s.i === i)) continue;
         this.shadows.push({ i, x: i % this.W, y: (i / this.W) | 0, t: 1.2 });
         break;
@@ -904,7 +1056,7 @@ export class Game {
     if (!extra && this._dk === this.tickN && this._danger) return this._danger;
     const D = new Float32Array(this.W * this.H).fill(Infinity);
     const bs = this.bombs.filter((b) => !b.dead).map((b) => {
-      const cx = Math.floor(b.x), cy = Math.floor(b.y);
+      const cx = Math.floor(b.fly ? b.fly.tx : b.x), cy = Math.floor(b.fly ? b.fly.ty : b.y); // en vuelo: donde aterrizará
       const cells = this.blastCells(cx, cy, b.range, b.pierce);
       if (b.mv) {
         // bomba en movimiento (patada o cinta): proyectar su recorrido
@@ -951,7 +1103,13 @@ export class Game {
     }
     const all = [...this.players.values()];
     const alive = all.filter((p) => p.alive);
-    if (this.mode === 'versus') {
+    // Red de seguridad: una muerte súbita eterna acaba en empate
+    if (this.mode === 'versus' && this.sudden && this.suddenT > 150) { this.phase = 'ending'; this.endT = 1.3; return; }
+    if (this.mode === 'versus' && this.teams) {
+      const teamsIn = new Set(all.map((p) => p.team));
+      const teamsAlive = new Set(alive.map((p) => p.team));
+      if (teamsIn.size >= 2 ? teamsAlive.size <= 1 : alive.length === 0) { this.phase = 'ending'; this.endT = 1.3; }
+    } else if (this.mode === 'versus') {
       if (all.length >= 2 ? alive.length <= 1 : alive.length === 0) { this.phase = 'ending'; this.endT = 1.3; }
     } else if (alive.length === 0) {
       this.coopResult = 'lose';
@@ -962,7 +1120,21 @@ export class Game {
   endRound() {
     this.phase = 'roundOver';
     this.phaseT = 4.2;
-    if (this.mode === 'versus') {
+    if (this.mode === 'versus' && this.teams) {
+      const all = [...this.players.values()];
+      const teamsAlive = [...new Set(all.filter((p) => p.alive).map((p) => p.team))];
+      const winnerTeam = teamsAlive.length === 1 ? teamsAlive[0] : null;
+      if (winnerTeam !== null) {
+        this.teamWins[winnerTeam]++;
+        for (const p of all) if (p.team === winnerTeam) p.stats.wins++;
+      }
+      const target = +this.settings.rounds || 3;
+      if ((winnerTeam !== null && this.teamWins[winnerTeam] >= target) || new Set(all.map((p) => p.team)).size < 2) this.matchOver = true;
+      this.broadcast({
+        t: 'roundEnd', winnerTeam, teamWins: this.teamWins, matchOver: this.matchOver,
+        wins: Object.fromEntries(all.map((p) => [p.id, p.stats.wins])),
+      });
+    } else if (this.mode === 'versus') {
       const alive = [...this.players.values()].filter((p) => p.alive);
       const winner = alive.length === 1 ? alive[0] : null;
       if (winner) winner.stats.wins++;
@@ -982,15 +1154,20 @@ export class Game {
   finishMatch() {
     this.finished = true;
     const list = [...this.players.values()];
-    let winnerId = null;
-    if (this.mode === 'versus' && list.length) {
+    let winnerId = null, winnerTeam = null;
+    if (this.mode === 'versus' && this.teams) {
+      const best = Math.max(...this.teamWins);
+      const tops = this.teamWins.map((w, t) => (w === best ? t : -1)).filter((t) => t >= 0);
+      winnerTeam = best > 0 && tops.length === 1 ? tops[0] : null;
+    } else if (this.mode === 'versus' && list.length) {
       const best = list.reduce((a, b) => (b.stats.wins > a.stats.wins ? b : a));
       winnerId = best.stats.wins > 0 ? best.id : null;
     }
     const summary = {
-      mode: this.mode, rounds: this.round, winnerId,
+      mode: this.mode, rounds: this.round, winnerId, winnerTeam,
+      teams: this.teams ? { count: this.teams, wins: this.teamWins } : null,
       coop: this.mode === 'coop' ? { result: this.coopResult, wave: this.wave, waves: this.waves } : null,
-      players: list.map((p) => ({ id: p.id, name: p.name, look: p.look, bot: p.bot, stats: p.stats })),
+      players: list.map((p) => ({ id: p.id, name: p.name, look: p.look, bot: p.bot, team: p.team, stats: p.stats })),
     };
     this.broadcast({ t: 'matchEnd', summary });
     this.onMatchEnd(summary);
@@ -1006,7 +1183,7 @@ export class Game {
         p.ack, p.bombs, p.fire, p.speedLvl, p.special || '', p.charges, p.curse || '', Math.ceil(p.curseT),
         p.slip, p.lastDir, p.emoteT > 0 ? p.emote : -1, p.ghost ? Math.max(0, Math.ceil(p.booCd)) : 0,
       ]),
-      b: this.bombs.map((b) => [b.id, r3(b.x), r3(b.y), b.owner || '', r3(Math.max(0, b.timer / b.fuse)), (b.remote ? 1 : 0) | (b.mega ? 2 : 0), b.skin || 'clasica']),
+      b: this.bombs.map((b) => [b.id, r3(b.x), r3(b.y), b.owner || '', r3(Math.max(0, b.timer / b.fuse)), (b.remote ? 1 : 0) | (b.mega ? 2 : 0) | (b.fly ? 4 : 0), b.skin || 'clasica', b.fly ? r3(Math.sin(Math.PI * Math.min(1, b.fly.t))) : 0]),
       e: this.enemies.map((e) => [e.id, e.type, r3(e.x), r3(e.y), e.dir, e.spawnT > 0 ? 'spawn' : e.state, e.hp, e.inv > 0 ? 1 : 0, e.eaten, e.maxHp]),
       sh: this.shadows.map((o) => [o.x, o.y, r3(o.t)]),
       v: this.vents.map((v) => (v.warn ? 1 : 0)),

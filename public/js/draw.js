@@ -430,7 +430,7 @@ export function drawBomb(ctx, x, y, s, skin, o = {}) {
   // flash rojo cuando está a punto
   if (urgency > 0.6 && Math.sin(t * 30) > 0) { ell(ctx, 0, by, r * 1.02, r * 1.02, 'rgba(255,40,40,.35)'); }
   if (mega) {
-    ctx.fillStyle = '#fff'; ctx.font = `900 ${s * 0.3}px Fredoka, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff'; ctx.font = `${s * 0.3}px 'Lilita One', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('M', 0, by + s * 0.01);
   }
   // mecha
