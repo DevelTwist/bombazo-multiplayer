@@ -342,3 +342,27 @@ kbd { background: #f1eaff; color: var(--ink); border-radius: 6px; padding: 1px 7
 #t-bomb .ico { height: 60px; filter: none; }
 #t-special .ico { height: 38px; filter: none; }
 .room-code .ico { height: 24px; }
+
+/* ---------- Selector de objetos y maldiciones ---------- */
+.tog-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tog-head b { color: var(--yellow); }
+.tog-presets { display: flex; gap: 4px; }
+.tog-preset {
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--card-b); border-radius: 8px; padding: 3px 9px; cursor: pointer;
+}
+.tog-preset:hover:not(:disabled) { background: rgba(255, 212, 59, 0.18); }
+.togs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.tog {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text); text-align: left;
+  display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 11px; cursor: pointer;
+  background: rgba(0, 0, 0, 0.25); border: 2px solid transparent; transition: opacity 0.15s, filter 0.15s;
+  opacity: 0.45; filter: grayscale(0.9);
+}
+.tog span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tog span { text-decoration: line-through; }
+.tog.on { opacity: 1; filter: none; border-color: rgba(255, 212, 59, 0.55); background: rgba(255, 212, 59, 0.1); }
+.tog.on span { text-decoration: none; }
+.tog .ico { height: 24px; flex-shrink: 0; }
+.tog:disabled, .tog-preset:disabled { cursor: default; }
+.tog:disabled:not(.on) { opacity: 0.3; }

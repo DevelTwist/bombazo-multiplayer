@@ -1,6 +1,6 @@
 // Gestión de salas: código de 4 letras, anfitrión, ajustes, bots y chat.
 import { Game } from './game.js';
-import { MAX_PLAYERS, TICK_MS } from '../shared/constants.js';
+import { MAX_PLAYERS, TICK_MS, ITEM_INFO, CURSE_INFO } from '../shared/constants.js';
 import { MAPS } from '../shared/maps.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -111,7 +111,7 @@ class Room {
     this.manager = manager;
     this.members = new Map();
     this.hostId = null;
-    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto' };
+    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [] };
     this.game = null;
     this.timer = null;
     this.botN = 0;
@@ -180,6 +180,8 @@ class Room {
         if (['on', 'off'].includes(v.enemies)) s.enemies = v.enemies;
         if (['facil', 'normal', 'dificil', 'pesadilla'].includes(v.difficulty)) s.difficulty = v.difficulty;
         if (['auto', 'normal', 'big'].includes(v.size)) s.size = v.size;
+        if (Array.isArray(v.itemsOff)) s.itemsOff = [...new Set(v.itemsOff.filter((x) => x in ITEM_INFO))];
+        if (Array.isArray(v.cursesOff)) s.cursesOff = [...new Set(v.cursesOff.filter((x) => x in CURSE_INFO))];
         if (['normal', 'lots', 'chaos'].includes(v.items)) s.items = v.items;
         this.sendRoom();
         break;

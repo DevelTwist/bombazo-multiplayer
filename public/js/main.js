@@ -218,6 +218,21 @@ function seg(label, key, options, current, enabled) {
     `<button class="seg-btn${String(v) === String(current) ? ' on' : ''}" data-k="${key}" data-v="${v}" ${enabled ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
 }
 
+const CLASSIC_ITEMS = ['bomb', 'fire', 'speed', 'kick'];
+
+// Fichas para activar/desactivar objetos o maldiciones una a una.
+function toggleGroup(label, key, info, off, enabled, presets, note = '') {
+  const ids = Object.keys(info);
+  const onCount = ids.filter((k) => !off.includes(k)).length;
+  const chips = ids.map((k) => {
+    const on = !off.includes(k);
+    return `<button class="tog${on ? ' on' : ''}" data-tog="${key}" data-id="${k}" title="${esc(info[k].desc || info[k].name)}" ${enabled ? '' : 'disabled'}>${ico(k)}<span>${esc(info[k].name)}</span></button>`;
+  }).join('');
+  const pre = presets.map(([p, t]) => `<button class="tog-preset" data-preset="${key}:${p}" ${enabled ? '' : 'disabled'}>${t}</button>`).join('');
+  return `<div class="set-row"><div class="set-label tog-head"><span>${label} <b>${onCount}/${ids.length}</b></span><span class="tog-presets">${pre}</span></div>
+    <div class="togs">${chips}</div>${note ? `<p class="set-hint">${note}</p>` : ''}</div>`;
+}
+
 function renderSettings(isHost) {
   const s = app.room.settings;
   let html = seg('Modo', 'mode', [['versus', '⚔️ Todos contra todos'], ['coop', '🤝 Cazamonstruos']], s.mode, isHost);
@@ -233,14 +248,23 @@ function renderSettings(isHost) {
     html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
   html += seg('Tamaño del mapa', 'size', [['auto', `🤖 Auto (${big ? 'grande' : 'normal'})`], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15']], s.size, isHost);
-  html += seg('Objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
+  html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
+  const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
+  html += toggleGroup('Objetos que pueden salir', 'itemsOff', ITEM_INFO, itemsOff, isHost,
+    [['all', 'Todos'], ['classic', 'Clásico'], ['none', 'Ninguno']]);
+  const skullOn = !itemsOff.includes('skull');
+  const noCurses = cursesOff.length === Object.keys(CURSE_INFO).length;
+  html += toggleGroup('Maldiciones (calavera y sustos de fantasma)', 'cursesOff', CURSE_INFO, cursesOff, isHost,
+    [['all', 'Todas'], ['none', 'Ninguna']],
+    noCurses ? 'Sin maldiciones no saldrán calaveras y los fantasmas solo podrán mirar.'
+      : !skullOn ? 'La calavera está desactivada: estas maldiciones solo llegan con los sustos de fantasma.' : '');
   const d = DIFFICULTY[s.difficulty] || DIFFICULTY.normal;
   let monsters;
   if (s.mode === 'coop') {
     const waves = +s.waves;
     monsters = `👾 Con ${n} jugador${n === 1 ? '' : 'es'}: ${coopWaveCount(s.difficulty, n, 1)} monstruos en la 1ª oleada, ${coopWaveCount(s.difficulty, n, waves)} en la última y un jefe con ${bossHp(s.difficulty, n)} de vida.`;
   } else if (s.enemies !== 'off') {
-    monsters = `👾 Con ${n} jugadores: ${versusEnemyCount(s.difficulty, n)} monstruos por ronda${d.respawn ? `, con refuerzos cada ${d.respawn}s` : ''}.`;
+    monsters = `👾 Con ${n} jugador${n === 1 ? "" : "es"}: ${versusEnemyCount(s.difficulty, n)} monstruos por ronda${d.respawn ? `, con refuerzos cada ${d.respawn}s` : ''}.`;
   } else monsters = '';
   if (monsters) html += `<p class="set-hint">${monsters}</p>`;
   const mapInfo = MAPS.find((m) => m.id === s.map);
@@ -248,6 +272,26 @@ function renderSettings(isHost) {
     ? '🤝 Todos juntos contra oleadas de monstruos. Si mueres, resucitas al acabar la oleada. Última oleada: <b>jefe final</b>. ¡Cuidado, el fuego amigo existe!'
     : '⚔️ El último Frijolito en pie gana la ronda. A los 2 minutos empieza la <b>muerte súbita</b>.'}${mapInfo ? `<br>${mapInfo.emoji} ${esc(mapInfo.desc)}` : ''}</p>`;
   $('settings').innerHTML = html;
+  // Activar / desactivar un objeto o una maldición concreta
+  for (const b of $('settings').querySelectorAll('[data-tog]')) {
+    b.onclick = () => {
+      audio.play('ui');
+      const key = b.dataset.tog;
+      const off = new Set(app.room.settings[key] || []);
+      if (off.has(b.dataset.id)) off.delete(b.dataset.id); else off.add(b.dataset.id);
+      net.send({ t: 'settings', s: { ...app.room.settings, [key]: [...off] } });
+    };
+  }
+  // Atajos: todos / clásico / ninguno
+  for (const b of $('settings').querySelectorAll('[data-preset]')) {
+    b.onclick = () => {
+      audio.play('ui');
+      const [key, preset] = b.dataset.preset.split(':');
+      const all = Object.keys(key === 'itemsOff' ? ITEM_INFO : CURSE_INFO);
+      const keep = preset === 'all' ? all : preset === 'classic' ? CLASSIC_ITEMS : [];
+      net.send({ t: 'settings', s: { ...app.room.settings, [key]: all.filter((k) => !keep.includes(k)) } });
+    };
+  }
   for (const b of $('settings').querySelectorAll('[data-k]')) {
     b.onclick = () => {
       audio.play('ui');

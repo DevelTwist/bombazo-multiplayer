@@ -46,6 +46,15 @@ export class Game {
     this.nid = 1;
     this.players = new Map();
     for (const pl of players) this.players.set(pl.id, this.makePlayer(pl));
+    // Objetos y maldiciones elegidos en la sala (por defecto, todos)
+    const itemsOff = new Set(settings.itemsOff || []);
+    this.curseList = CURSES.filter((c) => !(settings.cursesOff || []).includes(c));
+    if (!this.curseList.length) itemsOff.add('skull');
+    this.itemTable = (settings.items === 'chaos' ? ITEM_TABLE.chaos : ITEM_TABLE.normal).filter(([t]) => !itemsOff.has(t));
+    this.dropTable = this.itemTable.filter(([t]) => t !== 'skull');
+    // Los sustos de fantasma usan las maldiciones suaves activadas; si no hay, cualquier activada
+    const mild = this.curseList.filter((c) => c === 'reverse' || c === 'slow');
+    this.booCurses = mild.length ? mild : this.curseList.filter((c) => c !== 'hyper' && c !== 'diarrhea');
     this.round = 0;
     this.matchOver = false;
     this.finished = false;
@@ -482,9 +491,8 @@ export class Game {
       if (--b.t > 0) continue;
       this.grid[b.i] = 0;
       this.ev({ type: 'tile', i: b.i, v: 0 });
-      if (rnd() < (ITEM_CHANCE[this.settings.items] || ITEM_CHANCE.normal)) {
-        const table = this.settings.items === 'chaos' ? ITEM_TABLE.chaos : ITEM_TABLE.normal;
-        this.addItem(b.i % this.W, (b.i / this.W) | 0, weighted(table));
+      if (this.itemTable.length && rnd() < (ITEM_CHANCE[this.settings.items] || ITEM_CHANCE.normal)) {
+        this.addItem(b.i % this.W, (b.i / this.W) | 0, weighted(this.itemTable));
       }
     }
     this.burning = this.burning.filter((b) => b.t > 0);
@@ -522,7 +530,7 @@ export class Game {
       case 'remote': p.special = 'remote'; p.charges = 0; break;
       case 'banana': p.special = 'banana'; p.charges = 3; break;
       case 'mega': p.special = 'mega'; p.charges = 1; break;
-      case 'skull': this.curse(p, pick(CURSES), CURSE_TIME); break;
+      case 'skull': if (this.curseList.length) this.curse(p, pick(this.curseList), CURSE_TIME); break;
     }
     if (POWERUPS.has(it.type)) p.collected.push(it.type);
     this.ev({ type: 'pick', id: p.id, it: it.type, x: it.x, y: it.y });
@@ -593,13 +601,13 @@ export class Game {
           a.curse = null; a.curseLock = 30;
           this.ev({ type: 'pass', from: a.id, to: b.id });
         }
-        if (a.ghost && b.alive && a.booCd <= 0 && b.inv <= 0) {
+        if (a.ghost && b.alive && a.booCd <= 0 && b.inv <= 0 && this.booCurses.length) {
           if (b.shield) { this.scareGhost(a, b.x, b.y, b.id); continue; } // el escudo espanta
           if (b.booImmune > 0 || b.curse) continue; // recién asustado o ya maldito
           const ghosts = list.filter((g) => g.ghost).length;
           a.booCd = 8 + 3 * (ghosts - 1); a.stats.boos++;
           b.booImmune = 7;
-          this.curse(b, pick(['reverse', 'slow']), 2.5);
+          this.curse(b, pick(this.booCurses), 2.5);
           this.ev({ type: 'boo', from: a.id, to: b.id });
         }
       }
@@ -693,8 +701,8 @@ export class Game {
     if (k) k.stats.enemies += e.type === 'jefe' ? 5 : 1;
     this.ev({ type: 'ekill', t: e.type, x: e.x, y: e.y, by: src.pid || null });
     const ci = this.cellOf(e);
-    if (this.grid[ci] === 0 && !this.itemAt(ci) && rnd() < (e.type === 'jefe' ? 1 : 0.3)) {
-      this.addItem(ci % this.W, (ci / this.W) | 0, weighted(ITEM_TABLE.normal.filter(([t]) => t !== 'skull')));
+    if (this.dropTable.length && this.grid[ci] === 0 && !this.itemAt(ci) && rnd() < (e.type === 'jefe' ? 1 : 0.3)) {
+      this.addItem(ci % this.W, (ci / this.W) | 0, weighted(this.dropTable));
       this.items[this.items.length - 1].born = this.tickN;
     }
   }
