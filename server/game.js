@@ -70,7 +70,7 @@ export class Game {
       alive: true, ghost: false, dir: 3, lastDir: 0, moving: false, slip: 0, portalLock: false,
       bombs: 1, fire: 2, speedLvl: 0, kick: false, pierce: false, shield: false,
       special: null, charges: 0, curse: null, curseT: 0, curseLock: 0,
-      inv: 0, booCd: 0, emote: -1, emoteT: 0, emoteCd: 0,
+      inv: 0, booCd: 0, booImmune: 0, emote: -1, emoteT: 0, emoteCd: 0,
       cell: spawn.y * this.W + spawn.x, collected: [], inputQ: [], brain: null,
     });
   }
@@ -274,6 +274,7 @@ export class Game {
       if (p.curseLock > 0) p.curseLock--;
       if (p.curse) { p.curseT -= DT; if (p.curseT <= 0) { p.curse = null; this.ev({ type: 'uncurse', id: p.id }); } }
       if (p.booCd > 0) p.booCd -= DT;
+      if (p.booImmune > 0) p.booImmune -= DT;
 
       if (p.bot) {
         this.applyInput(p, botInput(this, p));
@@ -553,7 +554,7 @@ export class Game {
       this.ev({ type: 'shield', id: p.id });
       return;
     }
-    p.alive = false; p.ghost = true; p.booCd = 4; p.slip = 0; p.curse = null; p.moving = false;
+    p.alive = false; p.ghost = true; p.booCd = 4; p.diedAt = this.tickN; p.slip = 0; p.curse = null; p.moving = false;
     p.stats.deaths++;
     let how = src.kind, killer = null;
     if (src.pid) {
@@ -593,12 +594,33 @@ export class Game {
           this.ev({ type: 'pass', from: a.id, to: b.id });
         }
         if (a.ghost && b.alive && a.booCd <= 0 && b.inv <= 0) {
-          a.booCd = 9; a.stats.boos++;
-          this.curse(b, pick(['reverse', 'slow', 'hyper']), 3.5);
+          if (b.shield) { this.scareGhost(a, b.x, b.y, b.id); continue; } // el escudo espanta
+          if (b.booImmune > 0 || b.curse) continue; // recién asustado o ya maldito
+          const ghosts = list.filter((g) => g.ghost).length;
+          a.booCd = 8 + 3 * (ghosts - 1); a.stats.boos++;
+          b.booImmune = 7;
+          this.curse(b, pick(['reverse', 'slow']), 2.5);
           this.ev({ type: 'boo', from: a.id, to: b.id });
         }
       }
     }
+    // Las explosiones espantan a los fantasmas
+    for (const g of list) {
+      if (g.ghost && this.tickN - (g.diedAt || 0) > 36 && this.flames.has(this.cellOf(g))) this.scareGhost(g, g.x, g.y, null);
+    }
+  }
+
+  // Manda al fantasma a la esquina más lejana y le reinicia el enfriamiento del susto.
+  scareGhost(g, fromX, fromY, by) {
+    const corners = [[1.5, 1.5], [this.W - 1.5, 1.5], [1.5, this.H - 1.5], [this.W - 1.5, this.H - 1.5]];
+    let best = corners[0], bd = -1;
+    for (const c of corners) {
+      const d = Math.abs(c[0] - fromX) + Math.abs(c[1] - fromY);
+      if (d > bd) { bd = d; best = c; }
+    }
+    this.ev({ type: 'scare', id: g.id, x: g.x, y: g.y, by });
+    g.x = best[0]; g.y = best[1];
+    g.booCd = Math.max(g.booCd, 10);
   }
 
   // ---------- Enemigos ----------

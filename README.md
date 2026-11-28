@@ -98,7 +98,8 @@ La vida del jefe también escala con jugadores y dificultad.
 
 ### Mecánicas propias
 - 👻 **Fantasmas vengativos**: al morir sigues jugando; si tocas a un vivo le das un susto
-  (controles invertidos, lentitud o hiperactividad).
+  (controles invertidos o lentitud). El asustado queda inmune 7 s y, cuantos más fantasmas hay,
+  más tardan en recargar. **Una explosión o un escudo espantan al fantasma** a una esquina del mapa.
 - 💀 **Maldiciones contagiosas**: pásaselas a otro tocándole.
 - 🍌 **Cáscaras de plátano**: quien las pisa sale patinando sin control.
 - 🦵 **Patada**: las bombas pateadas atraviesan portales y viajan en cintas.

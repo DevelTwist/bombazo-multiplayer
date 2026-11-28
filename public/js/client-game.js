@@ -332,6 +332,7 @@ export class ClientGame {
       ventWarn: a.vents, ventIndex: this.ventIndex, blasts: this.blasts, particles: this.particles, burning,
       ghostBombs: this.ghostBombs, bushShake: this.bushShake, sudden: this.sudden,
       meArrow: meP && sinceStart < 4.5 && meP.alive ? { x: meP.x, y: meP.y } : null,
+      meCell: this.me && this.me.alive && !this.spectator ? { x: Math.floor(this.me.x), y: Math.floor(this.me.y) } : null,
     });
     this.updateHud(a, enemies.length);
   }
@@ -517,6 +518,17 @@ export class ClientGame {
       case 'left':
         this.addFeed(`🚪 ${esc(e.name)} se ha ido`);
         break;
+      case 'scare': {
+        audio.play('tp', { vol: e.id === this.myId || e.by === this.myId ? 1 : 0.5 });
+        this.text(e.x, e.y - 0.5, '👻 ¡Espantado!', '#ffe066', 14);
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2;
+          this.spawn({ type: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, life: 0.45, size: 4, color: '#fff', drag: 4 });
+        }
+        if (e.id === this.myId) this.toastFeed('👻 ¡Te han espantado! Vuelves a una esquina', 'bad');
+        else if (e.by === this.myId) this.toastFeed(`🛡️ Tu escudo espantó a ${esc(name(e.id))}`, 'good');
+        break;
+      }
       case 'reinforce':
         this.addFeed('👾 ¡Han llegado refuerzos monstruosos!', 'bad');
         break;
@@ -596,7 +608,7 @@ export class ClientGame {
     if (this.spectator || !m) { this.setHtml('hud-stats', '<span class="stat wide">👀 Espectador — entras en la siguiente partida</span>'); return; }
     if (m.flags & 2) {
       const ready = m.boo <= 0;
-      this.setHtml('hud-stats', `<span class="stat wide">👻 Fantasma · ${ready ? '<b>¡Susto listo!</b> toca a un vivo' : `susto en ${m.boo}s`}</span>`);
+      this.setHtml('hud-stats', `<span class="stat wide">👻 Fantasma · ${ready ? '<b>¡Susto listo!</b> toca a un vivo' : `susto en ${m.boo}s`} · cuidado: las explosiones y los escudos te espantan</span>`);
       return;
     }
     const sp = m.special ? ITEM_INFO[m.special] : null;

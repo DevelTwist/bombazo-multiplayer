@@ -66,6 +66,32 @@ export function step(world, p, d, dist) {
   return { x: tx, y: ty };
 }
 
+// Al soltar la tecla: si ya habías pasado el centro de tu casilla hacia donde ibas y la
+// siguiente está libre, terminas el paso hasta su centro; si no, vuelves al de la tuya.
+// Así nunca te quedas entre dos casillas y cada toque avanza exactamente una.
+export function snapToCell(world, p, dist) {
+  const v = DIRS[p.lastDir];
+  const horiz = v.x !== 0;
+  const cx = Math.floor(p.x), cy = Math.floor(p.y);
+  const ccx = cx + 0.5, ccy = cy + 0.5;
+  const ahead = horiz ? (p.x - ccx) * v.x : (p.y - ccy) * v.y;
+  let tx = ccx, ty = ccy;
+  if (ahead > 0.02 && !blockedFor(world, p, cx + v.x, cy + v.y)) { tx = ccx + v.x; ty = ccy + v.y; }
+  const ox = p.x, oy = p.y;
+  const dx = tx - p.x, dy = ty - p.y;
+  // primero el eje perpendicular (alinearse), luego el de avance
+  if (horiz) {
+    const a = Math.min(Math.abs(dy), dist);
+    p.y += Math.sign(dy) * a;
+    p.x += Math.sign(dx) * Math.min(Math.abs(dx), dist - a);
+  } else {
+    const a = Math.min(Math.abs(dx), dist);
+    p.x += Math.sign(dx) * a;
+    p.y += Math.sign(dy) * Math.min(Math.abs(dy), dist - a);
+  }
+  return Math.abs(p.x - ox) + Math.abs(p.y - oy) > 1e-6;
+}
+
 // p usa: x, y, alive, ghost, dir, lastDir, moving, slip, portalLock, speedLvl, curse
 export function movePlayer(world, p, inDir, dt) {
   const res = { hit: null, dir: 0, tp: false };
@@ -109,6 +135,9 @@ export function movePlayer(world, p, inDir, dt) {
       p.slip = 0;
       if (fl === F_ICE) p.lastDir = 0;
     }
+  } else if (p.lastDir && fl !== F_ICE && !convDir(fl)) {
+    // Sin tecla pulsada: terminar el paso y quedar centrado en una casilla.
+    p.moving = snapToCell(world, p, speed * dt);
   } else p.moving = false;
 
   const cd = convDir(world.floor(Math.floor(p.x), Math.floor(p.y)));

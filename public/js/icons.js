@@ -515,7 +515,7 @@ const EMOJI = {
   '✋': 'hand', '🙅': 'cross', '💬': 'chat', '⚔': 'swords', '🤝': 'team', '👾': 'monster', '🌊': 'wave', '⏳': 'hourglass',
   '⚠': 'warning', '🎯': 'target', '🥇': 'medal1', '🥈': 'medal2', '🥉': 'medal3', '🔒': 'lock', '🔓': 'unlock',
   '🎮': 'gamepad', '📱': 'phone', '👀': 'eye', '🎲': 'dice', '🌳': 'tree', '🧊': 'ice', '🏭': 'factory', '🌋': 'volcano',
-  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🟢': 'dot_green',
+  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🧨': 'boom', '🟢': 'dot_green',
   '🔴': 'dot_red', '🍞': null, '🍿': null, '💅': null, '⚽': null,
 };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

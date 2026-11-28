@@ -30,7 +30,7 @@ export const convDir = (f) => (f >= F_CONV_U && f <= F_CONV_L ? f - 1 : 0);
 export const BASE_SPEED = 3.3;
 export const SPEED_STEP = 0.42;
 export const MAX_SPEED_LVL = 7;
-export const GHOST_SPEED = 2.8;
+export const GHOST_SPEED = 2.4;
 export const CONV_SPEED = 1.7;
 export const SLIP_SPEED = 7;
 export const KICK_SPEED = 9;
