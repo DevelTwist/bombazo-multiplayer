@@ -93,14 +93,16 @@ progreso guardado en la nube y una clasificación global.
 
 ## Cómo se juega
 
-| Acción | Teclado | Mando Xbox | Mando PS4/PS5 | Móvil |
-|---|---|---|---|---|
-| Moverse | WASD / flechas | Stick o cruceta | Stick o cruceta | Joystick |
-| Bomba | Espacio / J | A | ✕ | 💣 |
-| Especial | E / K / Shift | B / X / Y | ○ / □ / △ | ⚡ |
-| Emotes | 1–6 | LB RB LT RT | L1 R1 L2 R2 | — |
+| Acción | Teclado | Mando Xbox | Mando PS4/PS5 | Mando Pro de Switch | Móvil |
+|---|---|---|---|---|---|
+| Moverse | WASD / flechas | Stick o cruceta | Stick o cruceta | Stick o cruceta | Joystick |
+| Bomba | Espacio / J | A | ✕ | B (botón de abajo) | 💣 |
+| Especial | E / K / Shift | B / X / Y | ○ / □ / △ | A / Y / X | ⚡ |
+| Emotes | 1–6 | LB RB LT RT | L1 R1 L2 R2 | L R ZL ZR | — |
 
-En la sala, con mando: **A/✕** = listo (o añadir bot si eres el anfitrión), **Start/Options** = empezar.
+En la sala, con mando: botón de abajo (**A/✕/B**) = listo (o añadir bot si eres el anfitrión), **Start/Options/+** = empezar.
+Los mandos se reconocen por la API estándar del navegador (Chrome, Edge y Safari). La vibración funciona con Xbox y
+PlayStation; con mandos de Switch los navegadores normalmente no la permiten.
 El mando vibra con las explosiones cercanas, al coger objetos y al morir.
 
 ### Modos

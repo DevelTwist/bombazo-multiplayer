@@ -218,6 +218,8 @@ const EN = {
   '🎮 Mando {name} conectado. {hint}': '🎮 {name} controller connected. {hint}',
   '✕ bomba · ○ especial': '✕ bomb · ○ special',
   'A bomba · B especial': 'A bomb · B special',
+  'B bomba · A especial': 'B bomb · A special',
+  'Mando Xbox / PlayStation / Switch': 'Xbox / PlayStation / Switch controller',
   '🎮 Mando desconectado': '🎮 Controller disconnected',
   // mensajes del servidor
   '{name} ha entrado en la sala': '{name} joined the room',

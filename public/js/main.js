@@ -398,11 +398,20 @@ function padName(gp) {
   const id = gp.id.toLowerCase();
   if (/dualsense|dualshock|playstation|054c/.test(id)) return 'PlayStation';
   if (/xbox|xinput|045e/.test(id)) return 'Xbox';
+  // Nintendo (Pro Controller, Joy-Con): fabricante 057e
+  if (/nintendo|pro controller|joy-con|057e/.test(id)) return 'Switch';
   return t('genérico');
+}
+
+// Qué botón hace qué, según la marca (el juego va por posición: el de abajo es bomba)
+function padHint(name) {
+  if (name === 'PlayStation') return t('✕ bomba · ○ especial');
+  if (name === 'Switch') return t('B bomba · A especial');
+  return t('A bomba · B especial');
 }
 input.onPadChange = (gp, on) => {
   audio.play(on ? 'pick' : 'ui');
-  toast(on ? t('🎮 Mando {name} conectado. {hint}', { name: padName(gp), hint: t(padName(gp) === 'PlayStation' ? '✕ bomba · ○ especial' : 'A bomba · B especial') }) : t('🎮 Mando desconectado'));
+  toast(on ? t('🎮 Mando {name} conectado. {hint}', { name: padName(gp), hint: padHint(padName(gp)) }) : t('🎮 Mando desconectado'));
   document.body.classList.toggle('has-pad', input.hasPad());
   if (on) input.rumble(0.4, 0.4, 150);
 };
@@ -583,8 +592,8 @@ const GUIDE = [
     body: () => `<div class="g-grid g-3">
       <div class="g-card col"><span class="g-ico">⌨️</span><b>${t('Teclado')}</b>
         <ul class="g-keys"><li><kbd>WASD</kbd>/<kbd>←↑↓→</kbd> ${t('moverse')}</li><li><kbd>${t('Espacio')}</kbd>/<kbd>J</kbd> ${t('bomba')}</li><li><kbd>E</kbd>/<kbd>K</kbd> ${t('especial')}</li><li><kbd>1</kbd>…<kbd>6</kbd> ${t('emotes')}</li></ul></div>
-      <div class="g-card col"><span class="g-ico">🎮</span><b>${t('Mando Xbox / PlayStation')}</b>
-        <ul class="g-keys"><li>${t('Stick o cruceta')} · ${t('moverse')}</li><li><kbd>A</kbd>/<kbd>✕</kbd> ${t('bomba')}</li><li><kbd>B</kbd>/<kbd>○</kbd> ${t('especial')}</li><li><kbd>LB</kbd><kbd>RB</kbd> ${t('emotes')}</li></ul></div>
+      <div class="g-card col"><span class="g-ico">🎮</span><b>${t('Mando Xbox / PlayStation / Switch')}</b>
+        <ul class="g-keys"><li>${t('Stick o cruceta')} · ${t('moverse')}</li><li><kbd>A</kbd>/<kbd>✕</kbd>/<kbd>B</kbd>(Switch) ${t('bomba')}</li><li><kbd>B</kbd>/<kbd>○</kbd>/<kbd>A</kbd>(Switch) ${t('especial')}</li><li><kbd>LB</kbd><kbd>RB</kbd> ${t('emotes')}</li></ul></div>
       <div class="g-card col"><span class="g-ico">📱</span><b>${t('Móvil')}</b>
         <ul class="g-keys"><li>${t('Joystick a la izquierda')}</li><li>💣 ${t('bomba')} · ⚡ ${t('especial')}</li><li>${t('Gira el móvil en horizontal para ver más')}</li></ul></div>
     </div>`,
