@@ -1,17 +1,17 @@
 // Controlador de la app: pantallas, lobby, personalización, resultados y progreso.
 import {
-  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS,
+  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS, MODES,
 } from '/shared/constants.js';
 import { MAPS } from '/shared/maps.js';
 import { Net } from './net.js';
 import { Input } from './input.js';
-import { Renderer } from './render.js';
+import { Renderer, BOOM_STYLES } from './render.js';
 import { ClientGame } from './client-game.js';
 import { audio } from './audio.js';
 import { drawFrijolito, renderAvatar, drawBomb } from './draw.js';
 import { emo, ico, hydrateEmoji, iconURL, EMOTE_ICONS } from './icons.js';
 import {
-  COLORS, HATS, EYES, BOMBS, loadProfile, saveProfile, levelInfo, titleFor, xpFromMatch, awards, unlocksAt,
+  COLORS, HATS, EYES, BOMBS, BODIES, PATTERNS, BOOMS, loadProfile, saveProfile, levelInfo, titleFor, xpFromMatch, awards, unlocksAt,
 } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -167,6 +167,7 @@ $('inp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn
 $('inp-code').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
 $('btn-help').onclick = () => { audio.unlock(); openHelp(); };
 $('btn-custom').onclick = () => { audio.unlock(); openCustom(); };
+$('btn-custom-lobby').onclick = () => { audio.unlock(); openCustom(); };
 document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 
 // ---------------- Lobby ----------------
@@ -244,20 +245,23 @@ function toggleGroup(label, key, info, off, enabled, presets, note = '') {
 
 function renderSettings(isHost) {
   const s = app.room.settings;
-  let html = seg('Modo', 'mode', [['versus', '⚔️ Todos contra todos'], ['coop', '🤝 Cazamonstruos']], s.mode, isHost);
+  // Modo: tarjetas que explican en qué consiste cada uno
+  let html = `<div class="set-row"><div class="set-label">Modo de juego</div><div class="mode-cards">${Object.entries(MODES).map(([k, m]) =>
+    `<button class="mode-card${s.mode === k ? ' on' : ''}" data-k="mode" data-v="${k}" ${isHost ? '' : 'disabled'}><b>${m.icon} ${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>`;
   html += `<div class="set-row"><div class="set-label">Mapa</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: 'Aleatorio', desc: 'Un mapa distinto cada ronda' }, ...MAPS].map((m) =>
     `<button class="map-card${s.map === m.id ? ' on' : ''}" data-k="map" data-v="${m.id}" ${isHost ? '' : 'disabled'} title="${esc(m.desc)}"><span class="map-emoji">${m.emoji}</span><span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
   const n = app.room.players.length;
   const big = s.size === 'big' || (s.size === 'auto' && n >= 5);
   html += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
-  if (s.mode === 'versus') {
+  if (s.mode !== 'coop') {
     html += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
+    if (s.teams && s.teams !== 'off') html += seg('Fuego amigo', 'friendlyFire', [['off', '🛡️ No: los compañeros no se dañan'], ['on', '💥 Sí: cuidado con tu equipo']], s.friendlyFire || 'off', isHost);
     html += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
     html += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
   } else {
     html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
-  html += seg('Tamaño del mapa', 'size', [['auto', `🤖 Auto (${big ? 'grande' : 'normal'})`], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15']], s.size, isHost);
+  html += seg('Tamaño del mapa', 'size', [['auto', `🤖 Auto (${big ? 'grande' : 'normal'})`], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
   html += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
   html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
   const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
@@ -279,9 +283,7 @@ function renderSettings(isHost) {
   } else monsters = '';
   if (monsters) html += `<p class="set-hint">${monsters}</p>`;
   const mapInfo = MAPS.find((m) => m.id === s.map);
-  html += `<p class="set-hint">${s.mode === 'coop'
-    ? '🤝 Todos juntos contra oleadas de monstruos. Si mueres, resucitas al acabar la oleada. Última oleada: <b>jefe final</b>. ¡Cuidado, el fuego amigo existe!'
-    : '⚔️ El último Frijolito en pie gana la ronda. A los 2 minutos empieza la <b>muerte súbita</b>.'}${mapInfo ? `<br>${mapInfo.emoji} ${esc(mapInfo.desc)}` : ''}</p>`;
+  if (mapInfo) html += `<p class="set-hint">${mapInfo.emoji} <b>${esc(mapInfo.name)}:</b> ${esc(mapInfo.desc)}</p>`;
   $('settings').innerHTML = html;
   // Activar / desactivar un objeto o una maldición concreta
   for (const b of $('settings').querySelectorAll('[data-tog]')) {
@@ -474,7 +476,7 @@ function openCustom() {
 function renderCustom() {
   const lvl = levelInfo(app.profile.xp).lvl;
   for (const b of document.querySelectorAll('.tab')) b.classList.toggle('on', b.dataset.tab === customTab);
-  const list = { color: COLORS, hat: HATS, eyes: EYES, bomb: BOMBS }[customTab];
+  const list = { color: COLORS, body: BODIES, pattern: PATTERNS, hat: HATS, eyes: EYES, bomb: BOMBS, boom: BOOMS }[customTab];
   const grid = $('custom-grid');
   grid.innerHTML = list.map((o) => {
     const locked = o.lvl > lvl;
@@ -488,7 +490,9 @@ function renderCustom() {
     b.onclick = () => { draft[customTab] = b.dataset.id; audio.play('ui'); renderCustom(); };
   }
   for (const c of grid.querySelectorAll('.opt-cv')) {
-    if (customTab === 'bomb') {
+    if (customTab === 'boom') {
+      drawBoomPreview(c, c.dataset.id);
+    } else if (customTab === 'bomb') {
       const ctx = c.getContext('2d');
       const dpr = window.devicePixelRatio || 1;
       c.width = c.clientWidth * dpr; c.height = c.clientHeight * dpr;
@@ -500,6 +504,25 @@ function renderCustom() {
   }
 }
 for (const b of document.querySelectorAll('.tab')) b.onclick = () => { customTab = b.dataset.tab; renderCustom(); };
+// Vista previa de un estilo de explosión: una cruz de fuego con sus colores
+function drawBoomPreview(c, id) {
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = BOOM_STYLES[id] || BOOM_STYLES.clasica;
+  [1, 0.62, 0.3].forEach((k, li) => {
+    const th = 22 * k;
+    ctx.fillStyle = id === 'arcoiris' ? `hsl(${li * 120} 95% ${50 + li * 18}%)` : cols[li];
+    ctx.beginPath();
+    ctx.roundRect(4, h / 2 - th / 2, w - 8, th, th / 2);
+    ctx.roundRect(w / 2 - th / 2, 4, th, h - 8, th / 2);
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, th * 0.8, 0, 7); ctx.fill();
+  });
+}
+
 $('btn-custom-save').onclick = () => {
   app.profile.look = { ...draft };
   saveProfile(app.profile);

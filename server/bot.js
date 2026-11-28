@@ -3,7 +3,7 @@
 import { DIRS, OPP, BOMB_FUSE, FLAME_TIME, F_ICE, speedOf } from '../shared/constants.js';
 
 const rnd = Math.random;
-const GOOD_ITEMS = new Set(['bomb', 'fire', 'speed', 'kick', 'pierce', 'shield', 'remote', 'banana', 'mega', 'glove']);
+const GOOD_ITEMS = new Set(['bomb', 'fire', 'speed', 'kick', 'pierce', 'shield', 'remote', 'banana', 'mega', 'glove', 'decoy', 'magnet']);
 // Casillas donde se puede parar (en el hielo no se frena)
 const canStop = (g, i) => g.floor[i] !== F_ICE || g.mod === 'pista';
 
@@ -176,6 +176,18 @@ export function botInput(g, p) {
         return inp;
       }
     }
+  }
+
+  // 4b) Imán: si hay 2 o más objetos cerca, los atrae
+  if (p.special === 'magnet') {
+    const cx = Math.floor(p.x), cy = Math.floor(p.y);
+    const near = g.items.filter((it) => it.type !== 'peel' && it.type !== 'skull' && Math.abs(it.x - cx) + Math.abs(it.y - cy) <= 4).length;
+    if (near >= 2) inp.e = true;
+  }
+  // 4c) Señuelo: lo suelta cuando hay un rival cerca
+  if (p.special === 'decoy' && rnd() < 0.03) {
+    const close = [...g.players.values()].some((o) => o.alive && o !== p && !g.sameTeam(o, p) && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 6);
+    if (close) inp.e = true;
   }
 
   // 4) Plátanos: suelta cáscaras de vez en cuando mientras corre.

@@ -5,7 +5,7 @@
 //  b  arbusto (te esconde)
 import {
   W, H, T_WALL, T_CRATE, F_ICE, F_CONV_U, F_CONV_R, F_CONV_D, F_CONV_L,
-  F_PORTAL, F_LAVA, F_BUSH,
+  F_PORTAL, F_LAVA, F_BUSH, F_GRAVE,
 } from './constants.js';
 
 export const MAPS = [
@@ -148,6 +148,29 @@ export const MAPS = [
       '#################',
     ],
   },
+  {
+    id: 'cementerio',
+    name: 'Cementerio Encantado',
+    emoji: '🪦',
+    desc: 'Entre la niebla, las tumbas tiemblan: sale una mano de zombi que te agarra un momento.',
+    theme: 'cementerio',
+    enemies: ['espectro', 'topo', 'chispa'],
+    rows: [
+      '#################',
+      '#S......S......S#',
+      '#.#.#.#.#.#.#.#.#',
+      '#..G....,....G..#',
+      '#.#.#.##.##.#.#.#',
+      '#....G#...#G....#',
+      '#.#.#...,...#.#.#',
+      '#....G#...#G....#',
+      '#.#.#.##.##.#.#.#',
+      '#..G....,....G..#',
+      '#.#.#.#.#.#.#.#.#',
+      '#S......S......S#',
+      '#################',
+    ],
+  },
 ];
 
 export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
@@ -156,28 +179,34 @@ export const mapById = (id) => MAPS.find((m) => m.id === id) || MAPS[0];
 const GROW = { fabrica: { cols: [7, 8], rows: [1, 2] } };
 const DEFAULT_GROW = { cols: [7, 8], rows: [3, 4] };
 export const BIG_SIZE = { w: W + 4, h: H + 2 };
+export const XL_SIZE = { w: W + 8, h: H + 4 };
 
-// Devuelve las filas del mapa; con big=true lo ensancha a 21×15 para 5-6 jugadores.
-export function mapRows(def, big) {
-  if (!big) return def.rows;
+// Devuelve las filas del mapa según el tamaño: normal 17×13, big 21×15, xl 25×17.
+// (big=true se acepta como "big" por compatibilidad)
+export function mapRows(def, size) {
+  if (size === true) size = 'big';
+  if (!size || size === 'normal') return def.rows;
+  const times = size === 'xl' ? 4 : 2; // copias del par de columnas
+  const rowTimes = size === 'xl' ? 2 : 1;
   const g = GROW[def.id] || DEFAULT_GROW;
   // En las copias no se duplican salidas ni portales
   const fix = (ch) => (ch === 'S' ? '.' : ch >= '1' && ch <= '9' ? ',' : ch);
   const colAt = Math.max(...g.cols) + 1;
   let rows = def.rows.map((r) => {
     const copy = g.cols.map((c) => fix(r[c])).join('');
-    return r.slice(0, colAt) + copy + copy + r.slice(colAt);
+    return r.slice(0, colAt) + copy.repeat(times) + r.slice(colAt);
   });
   const rowAt = Math.max(...g.rows) + 1;
-  const extra = g.rows.map((ri) => [...rows[ri]].map(fix).join(''));
+  const pair = g.rows.map((ri) => [...rows[ri]].map(fix).join(''));
+  const extra = Array.from({ length: rowTimes }, () => pair).flat();
   rows = [...rows.slice(0, rowAt), ...extra, ...rows.slice(rowAt)];
   return rows;
 }
 
-const FLOOR_CH = { i: F_ICE, '^': F_CONV_U, '>': F_CONV_R, v: F_CONV_D, '<': F_CONV_L, L: F_LAVA, b: F_BUSH };
+const FLOOR_CH = { i: F_ICE, '^': F_CONV_U, '>': F_CONV_R, v: F_CONV_D, '<': F_CONV_L, L: F_LAVA, b: F_BUSH, G: F_GRAVE };
 
-export function parseMap(def, rand = Math.random, density = 0.72, big = false) {
-  const rows = mapRows(def, big);
+export function parseMap(def, rand = Math.random, density = 0.72, size = 'normal') {
+  const rows = mapRows(def, size);
   const W = rows[0].length;
   const H = rows.length;
   const grid = new Array(W * H).fill(0);
@@ -185,6 +214,7 @@ export function parseMap(def, rand = Math.random, density = 0.72, big = false) {
   const spawns = [];
   const portals = {};
   const vents = [];
+  const graves = [];
   const noCrate = new Set();
   const maybe = [];
   const pairs = {};
@@ -199,7 +229,7 @@ export function parseMap(def, rand = Math.random, density = 0.72, big = false) {
       else if (ch === ',') noCrate.add(i);
       else if (ch === '.') maybe.push(i);
       else if (ch === 'i') { floor[i] = F_ICE; maybe.push(i); }
-      else if (FLOOR_CH[ch] !== undefined) { floor[i] = FLOOR_CH[ch]; noCrate.add(i); if (ch === 'L') vents.push({ x, y }); }
+      else if (FLOOR_CH[ch] !== undefined) { floor[i] = FLOOR_CH[ch]; noCrate.add(i); if (ch === 'L') vents.push({ x, y }); if (ch === 'G') graves.push({ x, y }); }
       else if (ch >= '1' && ch <= '9') { floor[i] = F_PORTAL; noCrate.add(i); (pairs[ch] ||= []).push(i); }
     }
   });
@@ -218,7 +248,7 @@ export function parseMap(def, rand = Math.random, density = 0.72, big = false) {
     }
   }
   for (const i of maybe) if (!noCrate.has(i) && rand() < density) grid[i] = T_CRATE;
-  return { w: W, h: H, grid, floor, spawns: orderSpawns(spawns), portals, vents };
+  return { w: W, h: H, grid, floor, spawns: orderSpawns(spawns), portals, vents, graves };
 }
 
 // Ordena las salidas para que los jugadores empiecen lo más separados posible.

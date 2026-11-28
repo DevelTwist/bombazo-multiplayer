@@ -8,7 +8,10 @@ const BOT_NAMES = ['Robotito', 'Doña Mecha', 'Tuerca', 'Pepe Bot', 'Bum-Bum', '
 const BOT_COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595'];
 const BOT_HATS = ['gorra', 'fiesta', 'chef', 'helice', 'vaquero', 'vikingo', 'brote', 'copa'];
 const BOT_EYES = ['normal', 'angry', 'sleepy', 'cute'];
-const DEFAULT_LOOK = { color: '#ff6b6b', hat: 'none', eyes: 'normal', bomb: 'clasica' };
+const DEFAULT_LOOK = { color: '#ff6b6b', hat: 'none', eyes: 'normal', bomb: 'clasica', body: 'alubia', pattern: 'none', boom: 'clasica' };
+const BOT_BODIES = ['alubia', 'bola', 'pepino', 'cubito', 'gota', 'pera'];
+const BOT_PATTERNS = ['none', 'none', 'lunares', 'rayas', 'manchas'];
+const BOT_BOOMS = ['clasica', 'confeti', 'toxica', 'hielo', 'plasma'];
 const MAP_IDS = new Set(['random', ...MAPS.map((m) => m.id)]);
 
 let nextId = 1;
@@ -20,7 +23,7 @@ function cleanLook(l) {
   const look = { ...DEFAULT_LOOK };
   if (!l || typeof l !== 'object') return look;
   if (/^#[0-9a-fA-F]{6}$/.test(l.color)) look.color = l.color;
-  for (const k of ['hat', 'eyes', 'bomb']) if (/^[a-z]{1,16}$/.test(l[k])) look[k] = l[k];
+  for (const k of ['hat', 'eyes', 'bomb', 'body', 'pattern', 'boom']) if (/^[a-z]{1,16}$/.test(l[k])) look[k] = l[k];
   return look;
 }
 
@@ -111,14 +114,14 @@ class Room {
     this.manager = manager;
     this.members = new Map();
     this.hostId = null;
-    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [], teams: 'off', roulette: 'on' };
+    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [], teams: 'off', roulette: 'on', friendlyFire: 'off' };
     this.game = null;
     this.timer = null;
     this.botN = 0;
   }
 
   teamCount() {
-    return this.settings.mode === 'versus' && ['2', '3'].includes(this.settings.teams) ? +this.settings.teams : 0;
+    return this.settings.mode !== 'coop' && ['2', '3'].includes(this.settings.teams) ? +this.settings.teams : 0;
   }
 
   smallestTeam() {
@@ -193,13 +196,14 @@ class Room {
         if (!isHost || this.game) return;
         const s = this.settings;
         const v = m.s || {};
-        if (['versus', 'coop'].includes(v.mode) && v.mode !== s.mode) { s.mode = v.mode; this.rebalance(); }
+        if (['versus', 'coop', 'paint'].includes(v.mode) && v.mode !== s.mode) { s.mode = v.mode; this.rebalance(); }
         if (MAP_IDS.has(v.map)) s.map = v.map;
         if ([1, 2, 3, 5].includes(+v.rounds)) s.rounds = +v.rounds;
         if ([3, 5, 8].includes(+v.waves)) s.waves = +v.waves;
         if (['on', 'off'].includes(v.enemies)) s.enemies = v.enemies;
         if (['facil', 'normal', 'dificil', 'pesadilla'].includes(v.difficulty)) s.difficulty = v.difficulty;
-        if (['auto', 'normal', 'big'].includes(v.size)) s.size = v.size;
+        if (['auto', 'normal', 'big', 'xl'].includes(v.size)) s.size = v.size;
+        if (['on', 'off'].includes(v.friendlyFire)) s.friendlyFire = v.friendlyFire;
         if (Array.isArray(v.itemsOff)) s.itemsOff = [...new Set(v.itemsOff.filter((x) => x in ITEM_INFO))];
         if (Array.isArray(v.cursesOff)) s.cursesOff = [...new Set(v.cursesOff.filter((x) => x in CURSE_INFO))];
         if (['on', 'off'].includes(v.roulette)) s.roulette = v.roulette;
@@ -224,7 +228,7 @@ class Room {
         const id = 'b' + nextId++;
         this.members.set(id, {
           id, name, level: 1 + ((Math.random() * 20) | 0), ready: true, bot: true, team: this.smallestTeam(),
-          look: { color: pickOne(BOT_COLORS), hat: pickOne(BOT_HATS), eyes: pickOne(BOT_EYES), bomb: 'clasica' },
+          look: { color: pickOne(BOT_COLORS), hat: pickOne(BOT_HATS), eyes: pickOne(BOT_EYES), bomb: 'clasica', body: pickOne(BOT_BODIES), pattern: pickOne(BOT_PATTERNS), boom: pickOne(BOT_BOOMS) },
         });
         this.system(`🤖 ${name} se une a la fiesta`);
         this.sendRoom();
@@ -246,8 +250,8 @@ class Room {
       }
       case 'start': {
         if (!isHost || this.game) return;
-        if (this.settings.mode === 'versus' && this.members.size < 2) {
-          return send(c.ws, { t: 'error', msg: 'Para el modo versus hacen falta al menos 2 jugadores. ¡Añade un bot!' });
+        if (this.settings.mode !== 'coop' && this.members.size < 2) {
+          return send(c.ws, { t: 'error', msg: 'Para jugar contra otros hacen falta al menos 2 jugadores. ¡Añade un bot!' });
         }
         if (this.teamCount() && new Set([...this.members.values()].map((o) => o.team)).size < 2) {
           return send(c.ws, { t: 'error', msg: 'Con equipos hacen falta jugadores en al menos 2 equipos.' });

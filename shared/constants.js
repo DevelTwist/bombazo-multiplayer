@@ -21,6 +21,7 @@ export const F_CONV_L = 5;
 export const F_PORTAL = 6;
 export const F_LAVA = 7;
 export const F_BUSH = 8;
+export const F_GRAVE = 9;
 
 // 0 = quieto, 1 arriba, 2 derecha, 3 abajo, 4 izquierda
 export const DIRS = [null, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
@@ -59,6 +60,8 @@ export const ITEM_INFO = {
   banana: { icon: '🍌', name: 'Plátanos', desc: 'Especial: 3 cáscaras. Quien las pisa sale patinando', color: '#a16207' },
   mega: { icon: '☢️', name: 'Megabomba', desc: 'Especial: bomba gigante que lo atraviesa todo', color: '#b91c1c' },
   glove: { icon: '🧤', name: 'Guante', desc: 'Especial: lanza bombas por encima de muros y cajas', color: '#c2410c' },
+  decoy: { icon: '🎭', name: 'Señuelo', desc: 'Especial: un Frijolito falso con tu aspecto que camina y explota al tocarlo', color: '#9c36b5' },
+  magnet: { icon: '🧲', name: 'Imán', desc: 'Especial: atrae los objetos cercanos y aparta las bombas', color: '#c92a2a' },
   skull: { icon: '💀', name: 'Maldición', desc: 'Algo malo te pasará… pásasela a otro tocándole', color: '#4c1d95' },
 };
 
@@ -84,6 +87,16 @@ export const MODIFIERS = {
   futbol: { icon: '🦵', name: 'Fútbol bomba', desc: 'Todos empiezan con patada y 3 bombas' },
   apagon: { icon: '🌙', name: 'Apagón', desc: 'Solo ves lo que tienes cerca' },
 };
+
+// Modos de juego (texto que se ve en la sala)
+export const MODES = {
+  versus: { icon: '⚔️', name: 'Todos contra todos', desc: 'El último Frijolito en pie gana la ronda. A los 2 minutos empieza la muerte súbita.' },
+  paint: { icon: '🎨', name: 'Pintabombas', desc: 'Tus explosiones pintan el suelo de tu color. Si caes, reapareces. Gana quien más pinte en 2 minutos.' },
+  coop: { icon: '🤝', name: 'Cazamonstruos', desc: 'Todos juntos contra oleadas de monstruos y un jefe final. Si caes, vuelves al acabar la oleada.' },
+};
+
+// Colores de pintura por jugador en Pintabombas (sin equipos)
+export const PAINT_COLORS = ['#ff5c8a', '#4dabf7', '#51cf66', '#ffd43b', '#cc5de8', '#ff922b'];
 
 export const TEAMS = [
   { name: 'Rojo', color: '#ff5c5c' },

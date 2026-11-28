@@ -1,6 +1,6 @@
 // Renderizado de la escena de juego en canvas.
 import {
-  W, H, T_WALL, T_CRATE, F_ICE, F_CONV_U, F_CONV_R, F_CONV_D, F_CONV_L, F_PORTAL, F_LAVA, F_BUSH,
+  W, H, T_WALL, T_CRATE, F_ICE, F_CONV_U, F_CONV_R, F_CONV_D, F_CONV_L, F_PORTAL, F_LAVA, F_BUSH, F_GRAVE,
   FLAME_TIME, EMOTES,
 } from '/shared/constants.js';
 import { drawFrijolito, drawBomb, drawItem, drawEnemy, shade } from './draw.js';
@@ -29,6 +29,10 @@ export const THEMES = {
     bg: '#0b4f6c', floor: ['#c08a52', '#b8824b'], detail: '#8d5e33',
     wall: ['#a1887f', '#6d4c41', '#3e2723'], crate: 'barrel', crateCol: ['#d39a5c', '#a0612c', '#5d3510'], ship: true,
   },
+  cementerio: {
+    bg: '#120d22', floor: ['#3d4a40', '#38453b'], detail: '#2c3830',
+    wall: ['#b3b3c6', '#7a7a92', '#3c3c50'], crate: 'tomb', crateCol: ['#d8d8e4', '#a8a8bb', '#5f5f74'], fog: true, crypt: true,
+  },
   jardin: {
     bg: '#1d2b3a', floor: ['#3f6b55', '#3a644f'], detail: '#4f8566',
     wall: ['#9d8fe8', '#6a5acd', '#3f3391'], crate: 'hedge', crateCol: ['#74c069', '#4c9a45', '#2b6b29'],
@@ -36,6 +40,17 @@ export const THEMES = {
 };
 
 const PORTAL_COLORS = ['#e599f7', '#74c0fc', '#ffd43b', '#63e6be', '#ff8787'];
+// Estilos de explosión que elige cada jugador para sus bombas
+export const BOOM_STYLES = {
+  clasica: ['#ff6b00', '#ffb000', '#fff7c2'],
+  confeti: ['#ff5c8a', '#ffd43b', '#ffffff'],
+  toxica: ['#2b8a3e', '#94d82d', '#f4fce3'],
+  hielo: ['#1864ab', '#74c0fc', '#ffffff'],
+  plasma: ['#5f3dc4', '#e599f7', '#ffffff'],
+  arcoiris: ['#ff5c5c', '#ffd43b', '#ffffff'],
+  sombra: ['#1a1a2e', '#7048e8', '#d0bfff'],
+  dorada: ['#e67700', '#ffd43b', '#fffbe6'],
+};
 const FLAME_STYLES = {
   normal: ['#ff6b00', '#ffb000', '#fff7c2'],
   mega: ['#ff1f5a', '#ff7eb3', '#ffffff'],
@@ -159,6 +174,9 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(px + off, py); ctx.lineTo(px + off, py + TS / 3); ctx.stroke();
       ctx.fillStyle = '#5d3510';
       ctx.beginPath(); ctx.arc(px + 4, py + TS / 6, 1.5, 0, 7); ctx.arc(px + TS - 4, py + TS / 2, 1.5, 0, 7); ctx.fill();
+    } else if (th === THEMES.cementerio) {
+      if (r < 0.45) { for (let k = 0; k < 3; k++) ctx.fillRect(px + 6 + r * 26 + k * 4, py + 12 + hash(y, x) * 22 - (k % 2) * 3, 2, 6); }
+      if (r > 0.94) { ctx.fillStyle = '#d8d2c0'; ctx.fillRect(px + 14, py + 30, 14, 3); ctx.beginPath(); ctx.arc(px + 14, py + 31.5, 2.5, 0, 7); ctx.arc(px + 28, py + 31.5, 2.5, 0, 7); ctx.fill(); }
     } else if (th === THEMES.jardin) {
       if (r < 0.4) { ctx.beginPath(); ctx.arc(px + 10 + r * 28, py + 12 + hash(y, x) * 24, 4 + r * 4, 0, 7); ctx.fill(); }
     }
@@ -185,6 +203,22 @@ export class Renderer {
         ctx.fillStyle = '#8d6e63'; ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2 - 5, 9, 0, 7); ctx.fill();
         ctx.strokeStyle = '#d7b98e'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2 - 5, 14, 0.4, 2.7); ctx.stroke();
+      }
+      return;
+    }
+    if (th.crypt) {
+      if (border) {
+        // verja de hierro
+        ctx.fillStyle = '#1b1b26'; ctx.fillRect(px, py + 14, TS, 4); ctx.fillRect(px, py + TS - 14, TS, 4);
+        for (const xx of [6, 18, 30, 42]) {
+          ctx.fillRect(px + xx - 2, py + 6, 4, TS - 10);
+          ctx.beginPath(); ctx.moveTo(px + xx - 4, py + 8); ctx.lineTo(px + xx, py + 1); ctx.lineTo(px + xx + 4, py + 8); ctx.fill();
+        }
+      } else {
+        // cripta con cruz
+        ctx.fillStyle = 'rgba(0,0,0,.35)';
+        ctx.fillRect(px + TS / 2 - 3, py + 14, 6, 20); ctx.fillRect(px + TS / 2 - 9, py + 19, 18, 5);
+        ctx.fillStyle = 'rgba(120,200,120,.35)'; ctx.beginPath(); ctx.arc(px + 9, py + TS - 12, 4, 0, 7); ctx.arc(px + 13, py + TS - 10, 3, 0, 7); ctx.fill();
       }
       return;
     }
@@ -243,14 +277,49 @@ export class Renderer {
       ctx.fillStyle = light; ctx.beginPath(); ctx.moveTo(px + 15, py + 8); ctx.lineTo(px + 32, py + 8); ctx.lineTo(px + 26, py + 15); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = dark; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px + 20, py + 20); ctx.lineTo(px + 26, py + 30); ctx.lineTo(px + 22, py + 36); ctx.stroke();
     } else if (st === 'barrel') {
-      ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2, TS * 0.4, TS * 0.44, 0, 0, 7); ctx.fill();
-      const g = ctx.createLinearGradient(px + 6, 0, px + TS - 6, 0);
-      g.addColorStop(0, dark); g.addColorStop(0.35, light); g.addColorStop(1, base);
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 - 1, TS * 0.36, TS * 0.4, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#495057'; ctx.lineWidth = 3;
-      for (const yy of [-0.24, 0.22]) { ctx.beginPath(); ctx.ellipse(px + TS / 2, py + TS / 2 + yy * TS, TS * 0.35, TS * 0.06, 0, 0, 7); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = 1.5;
-      for (const xx of [-0.14, 0, 0.14]) { ctx.beginPath(); ctx.moveTo(px + TS / 2 + xx * TS, py + 8); ctx.lineTo(px + TS / 2 + xx * TS, py + TS - 9); ctx.stroke(); }
+      // Barril en perspectiva: duelas curvas, aros de hierro y tapa de madera
+      const cx = px + TS / 2, top = py + 9, bot = py + TS - 5, rw = TS * 0.34, bulge = TS * 0.06;
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.ellipse(cx + 2, bot + 1, rw + 2, 5, 0, 0, 7); ctx.fill();
+      const side = ctx.createLinearGradient(cx - rw - bulge, 0, cx + rw + bulge, 0);
+      side.addColorStop(0, dark); side.addColorStop(0.3, base); side.addColorStop(0.45, light); side.addColorStop(0.7, base); side.addColorStop(1, dark);
+      ctx.fillStyle = side;
+      ctx.beginPath();
+      ctx.moveTo(cx - rw, top);
+      ctx.quadraticCurveTo(cx - rw - bulge * 2, (top + bot) / 2, cx - rw, bot);
+      ctx.ellipse(cx, bot, rw, 5, 0, Math.PI, 0, true);
+      ctx.quadraticCurveTo(cx + rw + bulge * 2, (top + bot) / 2, cx + rw, top);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(40,20,5,.35)'; ctx.lineWidth = 1.4;
+      for (const k of [-0.62, -0.25, 0.12, 0.5]) {
+        ctx.beginPath(); ctx.moveTo(cx + k * rw, top + 2);
+        ctx.quadraticCurveTo(cx + k * (rw + bulge * 2), (top + bot) / 2, cx + k * rw, bot + 3); ctx.stroke();
+      }
+      for (const f of [0.22, 0.78]) {
+        const yy = top + (bot - top) * f, w = rw + bulge * 1.5 * Math.sin(Math.PI * f);
+        ctx.strokeStyle = '#3a3a44'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(cx, yy, w, 4.5, 0, 0, Math.PI); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(cx, yy - 1.5, w - 1, 4, 0, Math.PI * 0.15, Math.PI * 0.55); ctx.stroke();
+      }
+      ctx.fillStyle = light; ctx.strokeStyle = dark; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(cx, top, rw, 6, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(80,40,10,.4)'; ctx.lineWidth = 1;
+      for (const k of [-0.4, 0, 0.4]) { ctx.beginPath(); ctx.moveTo(cx + k * rw - 3, top - 4); ctx.lineTo(cx + k * rw + 3, top + 4); ctx.stroke(); }
+    } else if (st === 'tomb') {
+      // Lápida con hierba y una cruz grabada
+      const cx = px + TS / 2;
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(cx + 2, py + TS - 6, TS * 0.36, 5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.roundRect(px + 8, py + 6, TS - 16, TS - 12, [14, 14, 3, 3]); ctx.fill();
+      const g2 = ctx.createLinearGradient(px + 8, 0, px + TS - 8, 0);
+      g2.addColorStop(0, base); g2.addColorStop(0.4, light); g2.addColorStop(1, base);
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.roundRect(px + 10, py + 6, TS - 20, TS - 15, [12, 12, 2, 2]); ctx.fill();
+      ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, py + 13); ctx.lineTo(cx, py + 29); ctx.moveTo(cx - 6, py + 19); ctx.lineTo(cx + 6, py + 19); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px + 14, py + 34); ctx.lineTo(px + TS - 14, py + 34); ctx.stroke();
+      ctx.fillStyle = '#4c7a46';
+      for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(px + 9 + k * 6, py + TS - 6); ctx.lineTo(px + 11 + k * 6, py + TS - 13); ctx.lineTo(px + 13 + k * 6, py + TS - 6); ctx.fill(); }
     } else if (st === 'hedge') {
       ctx.fillStyle = dark; ctx.beginPath(); ctx.roundRect(px + 3, py + 4, TS - 6, TS - 8, 12); ctx.fill();
       for (const [a, b, r] of [[16, 16, 11], [32, 15, 11], [24, 26, 13], [14, 30, 9], [34, 30, 9]]) {
@@ -294,6 +363,31 @@ export class Renderer {
       if (f >= F_CONV_U && f <= F_CONV_L) this.drawConveyor(ctx, x * TS, y * TS, f, t);
       else if (f === F_PORTAL) this.drawPortal(ctx, x * TS + TS / 2, y * TS + TS / 2, this.portalColor[i] || '#e599f7', t);
       else if (f === F_LAVA) this.drawVent(ctx, x * TS + TS / 2, y * TS + TS / 2, v.ventWarn?.[v.ventIndex?.[i]] || 0, t);
+      else if (f === F_GRAVE) this.drawGrave(ctx, x * TS + TS / 2, y * TS + TS / 2, v.graveState?.[v.graveIndex?.[i]] || 0, t);
+    }
+    // pintura (Pintabombas)
+    if (v.paint) {
+      for (let i = 0; i < v.paint.length; i++) {
+        const o = v.paint[i];
+        if (o < 0 || grid[i] === T_WALL) continue;
+        const x = i % this.W, y = (i / this.W) | 0, r = hash(x, y);
+        ctx.fillStyle = v.paintColors[o] || '#fff';
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath(); ctx.roundRect(x * TS + 3, y * TS + 3, TS - 6, TS - 6, 12); ctx.fill();
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath(); ctx.arc(x * TS + 10 + r * 26, y * TS + 12 + hash(y, x) * 22, 5 + r * 4, 0, 7); ctx.arc(x * TS + 36 - r * 14, y * TS + 34, 3 + r * 3, 0, 7); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+    // marcas de quemado de las explosiones
+    if (v.scorch) {
+      for (const [i, t0] of v.scorch) {
+        const a = 0.32 * (1 - (t - t0) / 9);
+        if (a <= 0 || grid[i] === T_WALL) continue;
+        const x = i % this.W, y = (i / this.W) | 0, r = hash(x, y);
+        ctx.fillStyle = `rgba(20,10,10,${a})`;
+        ctx.beginPath(); ctx.ellipse(x * TS + TS / 2, y * TS + TS / 2 + 3, TS * (0.32 + r * 0.1), TS * (0.24 + r * 0.08), r * 3, 0, 7); ctx.fill();
+      }
     }
     // cajas
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
@@ -338,6 +432,19 @@ export class Renderer {
     // entidades ordenadas por profundidad
     const ents = [];
     for (const e of v.enemies) ents.push({ y: e.y, f: () => drawEnemy(ctx, e.x * TS, e.y * TS, TS, e, t) });
+    // señuelos: un Frijolito idéntico al de su dueño (el dueño lo ve marcado)
+    for (const d of v.decoys || []) {
+      if (!d.look) continue;
+      ents.push({
+        y: d.y, f: () => {
+          if (d.mine) {
+            ctx.strokeStyle = 'rgba(255,212,59,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.arc(d.x * TS, d.y * TS, TS * 0.44, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+          }
+          drawFrijolito(ctx, d.x * TS, d.y * TS, TS, d.look, { t: t + d.id, dir: d.dir, moving: true, alpha: d.mine ? 0.7 : 1 });
+        },
+      });
+    }
     for (const p of v.players) {
       if (p.ghost) continue;
       if (p.hidden) continue;
@@ -357,6 +464,7 @@ export class Renderer {
             t: t + p.seed, dir: p.dir, moving: p.moving, alpha: (blink ? 0.4 : 1) * (p.inBush ? 0.55 : 1),
             face: p.curse || p.slip ? 'scared' : null,
           });
+          if (p.stuck > 0) this.drawHand(ctx, p.x * TS, p.y * TS + TS * 0.32, t, 0.8);
           if (p.curse === 'potato') {
             // la patata caliente bien visible, con su cuenta atrás
             const px = p.x * TS, py = p.y * TS - TS * 0.95;
@@ -376,6 +484,8 @@ export class Renderer {
     // arbustos encima
     for (let i = 0; i < this.W * this.H; i++) if (floor[i] === F_BUSH) this.drawBush(ctx, (i % this.W) * TS + TS / 2, Math.floor(i / this.W) * TS + TS / 2, t, v.bushShake?.get(i) || 0);
 
+    // niebla del cementerio
+    if (this.theme.fog) this.drawFog(ctx, t);
     // llamas
     for (const bl of v.blasts) this.drawBlast(ctx, bl, t);
 
@@ -536,27 +646,107 @@ export class Renderer {
     ctx.restore();
   }
 
+  drawGrave(ctx, cx, cy, state, t) {
+    ctx.save();
+    const sh = state === 1 ? Math.sin(t * 50) * 2 : 0;
+    ctx.translate(cx + sh, cy);
+    ctx.fillStyle = '#4a3423'; ctx.beginPath(); ctx.ellipse(0, 6, TS * 0.38, TS * 0.22, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#6b4b31'; ctx.beginPath(); ctx.ellipse(0, 3, TS * 0.32, TS * 0.16, 0, 0, 7); ctx.fill();
+    for (const [x, y] of [[-8, 2], [6, 5], [0, -1]]) { ctx.fillStyle = '#3b2a1c'; ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill(); }
+    if (state === 1) {
+      const g = ctx.createRadialGradient(0, 3, 2, 0, 3, TS * 0.5);
+      g.addColorStop(0, `rgba(140,255,120,${0.5 + Math.sin(t * 20) * 0.2})`); g.addColorStop(1, 'rgba(140,255,120,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 3, TS * 0.5, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    if (state === 2) this.drawHand(ctx, cx, cy + 6, t, 1);
+  }
+
+  // Mano de zombi saliendo del suelo
+  drawHand(ctx, x, y, t, k) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    const w = Math.sin(t * 12) * 0.12;
+    ctx.rotate(w);
+    ctx.fillStyle = '#7bbf5c'; ctx.strokeStyle = '#2f5a22'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-7, -14, 14, 16, 4); ctx.fill(); ctx.stroke();
+    for (const [fx, h] of [[-7, 12], [-2.5, 15], [2, 14], [6, 10]]) { ctx.beginPath(); ctx.roundRect(fx - 2, -14 - h, 4.5, h + 2, 2); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.roundRect(-12, -12, 5, 9, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5c4033'; ctx.fillRect(-9, -2, 18, 5);
+    ctx.restore();
+  }
+
+  drawFog(ctx, t) {
+    ctx.save();
+    for (let k = 0; k < 7; k++) {
+      const span = this.W * TS + 300;
+      const x = ((t * (10 + k * 4) + k * 260) % span) - 150;
+      const y = ((k * 137) % (this.H * TS)) + Math.sin(t * 0.4 + k) * 20;
+      const r = TS * (2.2 + (k % 3));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(210,220,240,0.16)'); g.addColorStop(1, 'rgba(210,220,240,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   drawBlast(ctx, bl, t) {
     const age = (t - bl.t0) / FLAME_TIME;
     if (age < 0 || age > 1) return;
-    const env = age < 0.15 ? age / 0.15 : 1 - Math.pow((age - 0.15) / 0.85, 2);
-    const cols = FLAME_STYLES[bl.style] || FLAME_STYLES.normal;
+    // sube rápido y se apaga con suavidad
+    const env = age < 0.12 ? age / 0.12 : 1 - Math.pow((age - 0.12) / 0.88, 1.7);
+    const cols = bl.cols || FLAME_STYLES[bl.style] || FLAME_STYLES.normal;
     const cx = bl.x * TS + TS / 2, cy = bl.y * TS + TS / 2;
-    const layers = [1, 0.68, 0.36];
+    const big = bl.style === 'mega' ? 1.25 : 1;
+
+    // 1) destello y onda expansiva
+    if (age < 0.4) {
+      const k = age / 0.4;
+      ctx.globalAlpha = (1 - k) * 0.85;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(cx, cy, TS * (0.35 + k * 0.7) * big, 0, 7); ctx.fill();
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = cols[1]; ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(cx, cy, TS * (0.5 + k * 1.6) * big, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 2) brazos: capa continua + bolas de fuego por casilla que palpitan
+    const colFor = (li, i) => (bl.rainbow ? `hsl(${(i * 47 + t * 400) % 360} ${[90, 95, 100][li]}% ${[50, 62, 88][li]}%)` : cols[li]);
+    const layers = [1, 0.66, 0.34];
     layers.forEach((lw, li) => {
-      const th = TS * 0.82 * env * lw * (1 + Math.sin(t * 50 + li) * 0.05);
-      ctx.fillStyle = cols[li];
-      if (li === 0) { ctx.shadowColor = cols[1]; ctx.shadowBlur = 14; }
-      const pad = TS * 0.06;
+      const th = TS * 0.8 * env * lw * big;
+      ctx.fillStyle = colFor(li, 0);
+      if (li === 0) { ctx.shadowColor = cols[1]; ctx.shadowBlur = 16; }
+      const pad = TS * 0.1;
       ctx.beginPath();
       ctx.roundRect(bl.minX * TS + pad, cy - th / 2, (bl.maxX - bl.minX + 1) * TS - pad * 2, th, th / 2);
-      ctx.fill();
-      ctx.beginPath();
       ctx.roundRect(cx - th / 2, bl.minY * TS + pad, th, (bl.maxY - bl.minY + 1) * TS - pad * 2, th / 2);
       ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, cy, th * 0.62, 0, 7); ctx.fill();
       ctx.shadowBlur = 0;
+      (bl.cells || []).forEach(([x, y], i) => {
+        const tip = (x === bl.minX || x === bl.maxX) && y === bl.y && x !== bl.x || (y === bl.minY || y === bl.maxY) && x === bl.x && y !== bl.y;
+        const wob = 1 + Math.sin(t * 38 + i * 1.9 + li * 2) * 0.16;
+        const r = th * (tip ? 0.72 : 0.6) * wob;
+        ctx.fillStyle = colFor(li, i);
+        ctx.beginPath(); ctx.arc(x * TS + TS / 2, y * TS + TS / 2, r, 0, 7); ctx.fill();
+      });
+      // centro más grande
+      ctx.fillStyle = colFor(li, 0);
+      ctx.beginPath(); ctx.arc(cx, cy, th * 0.75 * (1 + Math.sin(t * 30) * 0.08), 0, 7); ctx.fill();
     });
+
+    // 3) remolinos en las puntas al final
+    if (age > 0.45) {
+      ctx.globalAlpha = (1 - age) * 1.4;
+      ctx.strokeStyle = cols[2]; ctx.lineWidth = 2;
+      for (const [x, y] of [[bl.minX, bl.y], [bl.maxX, bl.y], [bl.x, bl.minY], [bl.x, bl.maxY]]) {
+        if (x === bl.x && y === bl.y) continue;
+        ctx.beginPath(); ctx.arc(x * TS + TS / 2, y * TS + TS / 2, TS * 0.25 * (age + 0.3), t * 9, t * 9 + 4); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   drawParticle(ctx, p) {

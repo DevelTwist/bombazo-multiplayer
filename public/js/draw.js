@@ -32,6 +32,91 @@ function star(ctx, x, y, r1, r2, n = 5, rot = -Math.PI / 2) {
   ctx.closePath();
 }
 
+// ---------------- Formas de cuerpo ----------------
+// w/h: semiancho y semialto del cuerpo (en casillas), y: desplazamiento vertical del centro
+export const BODY_SHAPES = {
+  alubia: { w: 0.31, h: 0.34, y: -0.02, path: (c, w, h, y) => { c.beginPath(); c.ellipse(0, y, w, h, 0, 0, Math.PI * 2); } },
+  bola: { w: 0.32, h: 0.32, y: 0, path: (c, w, h, y) => { c.beginPath(); c.arc(0, y, w, 0, Math.PI * 2); } },
+  pepino: { w: 0.25, h: 0.4, y: -0.06, path: (c, w, h, y) => { c.beginPath(); c.roundRect(-w, y - h, w * 2, h * 2, w); } },
+  cubito: { w: 0.31, h: 0.31, y: 0, path: (c, w, h, y, s) => { c.beginPath(); c.roundRect(-w, y - h, w * 2, h * 2, s * 0.12); } },
+  gordo: { w: 0.38, h: 0.28, y: 0.04, path: (c, w, h, y) => { c.beginPath(); c.ellipse(0, y, w, h, 0, 0, Math.PI * 2); } },
+  gota: {
+    w: 0.3, h: 0.36, y: -0.06,
+    path: (c, w, h, y) => {
+      c.beginPath(); c.moveTo(0, y - h);
+      c.bezierCurveTo(w * 0.6, y - h * 0.55, w * 1.05, y - h * 0.05, w, y + h * 0.35);
+      c.arc(0, y + h * 0.35, w, 0, Math.PI);
+      c.bezierCurveTo(-w * 1.05, y - h * 0.05, -w * 0.6, y - h * 0.55, 0, y - h);
+      c.closePath();
+    },
+  },
+  pera: {
+    w: 0.32, h: 0.36, y: -0.06,
+    path: (c, w, h, y) => {
+      c.beginPath(); c.moveTo(0, y - h);
+      c.bezierCurveTo(w * 0.75, y - h, w * 0.45, y - h * 0.2, w, y + h * 0.3);
+      c.arc(0, y + h * 0.3, w, 0, Math.PI);
+      c.bezierCurveTo(-w * 0.45, y - h * 0.2, -w * 0.75, y - h, 0, y - h);
+      c.closePath();
+    },
+  },
+  estrella: {
+    w: 0.3, h: 0.38, y: 0,
+    path: (c, w, h, y, s) => {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? s * 0.24 : s * 0.4;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        c.lineTo(Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      c.closePath();
+    },
+  },
+};
+
+// Estampados (se dibujan recortados dentro del cuerpo)
+function drawPattern(ctx, kind, col, bw, bh, by, s) {
+  const dark = shade(col, -0.55);
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * 0.55;
+  if (kind === 'lunares') {
+    ctx.fillStyle = '#fff';
+    for (let yy = -2; yy <= 2; yy++) for (let xx = -2; xx <= 2; xx++) {
+      ctx.beginPath(); ctx.arc(xx * s * 0.15 + (yy % 2 ? s * 0.075 : 0), by + yy * s * 0.14, s * 0.035, 0, 7); ctx.fill();
+    }
+  } else if (kind === 'rayas') {
+    ctx.fillStyle = dark;
+    for (let k = -4; k <= 4; k++) ctx.fillRect(-bw * 1.2, by + k * s * 0.12, bw * 2.4, s * 0.05);
+  } else if (kind === 'manchas') {
+    ctx.fillStyle = '#1a1a2e';
+    for (const [x, y, r] of [[-0.16, -0.14, 0.09], [0.14, 0.06, 0.11], [-0.08, 0.2, 0.07], [0.2, -0.22, 0.06]]) {
+      ctx.beginPath(); ctx.ellipse(x * s, by + y * s, r * s, r * s * 0.75, x * 3, 0, 7); ctx.fill();
+    }
+  } else if (kind === 'corazones' || kind === 'estrellas') {
+    ctx.globalAlpha = base * 0.85;
+    for (const [x, y] of [[-0.16, -0.12], [0.14, -0.2], [0.18, 0.1], [-0.12, 0.16], [0.02, 0.0]]) {
+      if (kind === 'corazones') {
+        ctx.fillStyle = '#ff8fab';
+        const px = x * s, py = by + y * s, r = s * 0.035;
+        ctx.beginPath(); ctx.arc(px - r * 0.6, py, r * 0.7, 0, 7); ctx.arc(px + r * 0.6, py, r * 0.7, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(px - r * 1.25, py + r * 0.2); ctx.lineTo(px, py + r * 1.6); ctx.lineTo(px + r * 1.25, py + r * 0.2); ctx.fill();
+      } else {
+        star(ctx, x * s, by + y * s, s * 0.05, s * 0.022);
+        ctx.fillStyle = '#fff3bf'; ctx.fill();
+      }
+    }
+  } else if (kind === 'cuadros') {
+    ctx.fillStyle = dark;
+    const q = s * 0.11;
+    for (let yy = -4; yy <= 4; yy++) for (let xx = -4; xx <= 4; xx++) if ((xx + yy) & 1) ctx.fillRect(xx * q, by + yy * q, q, q);
+  } else if (kind === 'tigre') {
+    ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = s * 0.035; ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) for (const k of [-0.18, -0.04, 0.1, 0.22]) {
+      ctx.beginPath(); ctx.moveTo(sx * bw * 1.05, by + k * s); ctx.quadraticCurveTo(sx * bw * 0.55, by + k * s - s * 0.03, sx * bw * 0.35, by + k * s + s * 0.04); ctx.stroke();
+    }
+  }
+}
+
 // ---------------- Frijolito ----------------
 export function drawFrijolito(ctx, x, y, s, look, o = {}) {
   const t = o.t || 0;
@@ -65,16 +150,24 @@ export function drawFrijolito(ctx, x, y, s, look, o = {}) {
   const tilt = moving ? (dir === 2 ? 0.08 : dir === 4 ? -0.08 : 0) : 0;
   ctx.rotate(tilt);
 
-  // cuerpo (alubia)
-  const bw = s * 0.31, bh = s * 0.34, by = -s * 0.02;
+  // cuerpo según la forma elegida
+  const shape = BODY_SHAPES[look.body] || BODY_SHAPES.alubia;
+  const bw = s * shape.w, bh = s * shape.h, by = s * shape.y;
   const g = ctx.createRadialGradient(-bw * 0.35, by - bh * 0.45, s * 0.03, 0, by, bh * 1.15);
   g.addColorStop(0, shade(col, 0.45));
   g.addColorStop(0.45, col);
   g.addColorStop(1, shade(col, -0.35));
-  ctx.beginPath();
-  ctx.ellipse(0, by, bw, bh, 0, 0, Math.PI * 2);
+  ctx.lineJoin = 'round';
+  shape.path(ctx, bw, bh, by, s);
   ctx.fillStyle = g;
   ctx.fill();
+  if (look.pattern && look.pattern !== 'none') {
+    ctx.save();
+    ctx.clip();
+    drawPattern(ctx, look.pattern, col, bw, bh, by, s);
+    ctx.restore();
+    shape.path(ctx, bw, bh, by, s);
+  }
   ctx.lineWidth = s * 0.025;
   ctx.strokeStyle = shade(col, -0.55);
   ctx.stroke();

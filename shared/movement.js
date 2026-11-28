@@ -106,6 +106,8 @@ export function movePlayer(world, p, inDir, dt) {
     return res;
   }
   if (!p.alive) return res;
+  // Agarrado por una mano de zombi: no te puedes mover un momento
+  if (p.stuck > 0) { p.stuck = Math.max(0, p.stuck - dt); p.moving = false; return res; }
 
   let d = inDir || 0;
   if (d && p.curse === 'reverse') d = ((d + 1) % 4) + 1;
