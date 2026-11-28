@@ -1,6 +1,6 @@
 // Gestión de salas: código de 4 letras, anfitrión, ajustes, bots y chat.
 import { Game } from './game.js';
-import { MAX_PLAYERS, TICK_MS, ITEM_INFO, CURSE_INFO } from '../shared/constants.js';
+import { MAX_PLAYERS, TICK_MS, ITEM_INFO, CURSE_INFO, validTeamCounts } from '../shared/constants.js';
 import { MAPS } from '../shared/maps.js';
 
 // Letras y números sin los que se confunden (0/O, 1/I/L)
@@ -174,7 +174,7 @@ class Room {
   }
 
   teamCount() {
-    return this.settings.mode !== 'coop' && ['2', '3'].includes(this.settings.teams) ? +this.settings.teams : 0;
+    return this.settings.mode !== 'coop' && ['2', '3', '4'].includes(this.settings.teams) ? +this.settings.teams : 0;
   }
 
   smallestTeam() {
@@ -186,6 +186,18 @@ class Room {
   }
 
   // Reparte a todos en equipos equilibrados (personas primero, luego bots)
+  // Si el reparto de equipos ya no cuadra con los jugadores que hay, elige el más cercano que sí cuadre
+  fixTeams() {
+    const cur = this.teamCount();
+    if (!cur || this.game) return;
+    const valid = validTeamCounts(this.members.size);
+    if (valid.includes(cur)) return;
+    const next = valid.length ? valid.reduce((a, b) => (Math.abs(b - cur) < Math.abs(a - cur) ? b : a)) : 0;
+    this.settings.teams = next ? String(next) : 'off';
+    this.rebalance();
+    this.system(next ? '🚩 Con {n} jugadores los equipos pasan a ser {k}' : '🚩 Con {n} jugadores no hay equipos posibles: cada uno a lo suyo', { n: this.members.size, k: next });
+  }
+
   rebalance() {
     const n = this.teamCount();
     if (!n) return;
@@ -264,7 +276,8 @@ class Room {
         if (Array.isArray(v.itemsOff)) s.itemsOff = [...new Set(v.itemsOff.filter((x) => x in ITEM_INFO))];
         if (Array.isArray(v.cursesOff)) s.cursesOff = [...new Set(v.cursesOff.filter((x) => x in CURSE_INFO))];
         if (['on', 'off'].includes(v.roulette)) s.roulette = v.roulette;
-        if (['off', '2', '3'].includes(String(v.teams)) && String(v.teams) !== s.teams) { s.teams = String(v.teams); this.rebalance(); }
+        if (['off', '2', '3', '4'].includes(String(v.teams)) && String(v.teams) !== s.teams
+          && (String(v.teams) === 'off' || validTeamCounts(this.members.size).includes(+v.teams))) { s.teams = String(v.teams); this.rebalance(); }
         if (['normal', 'lots', 'chaos'].includes(v.items)) s.items = v.items;
         this.sendRoom();
         break;
@@ -362,6 +375,7 @@ class Room {
   system(text, p = {}) { this.broadcast({ t: 'chat', system: true, text, p }); }
 
   sendRoom() {
+    this.fixTeams();
     this.broadcast({
       t: 'room',
       room: {

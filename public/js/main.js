@@ -1,6 +1,6 @@
 // Controlador de la app: pantallas, lobby, personalización, resultados y progreso.
 import {
-  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS, MODES,
+  ITEM_INFO, CURSE_INFO, ENEMY_INFO, EMOTES, MAX_PLAYERS, DIFFICULTY, versusEnemyCount, coopWaveCount, bossHp, TEAMS, MODIFIERS, MODES, validTeamCounts,
 } from '/shared/constants.js';
 import { MAPS, parseMap } from '/shared/maps.js';
 import { Net } from './net.js';
@@ -192,7 +192,7 @@ function renderLobby() {
   $('room-code').textContent = r.code;
   $('pcount').textContent = `${r.players.length}/${MAX_PLAYERS}`;
 
-  const nTeams = r.settings.mode === 'versus' && ['2', '3'].includes(r.settings.teams) ? +r.settings.teams : 0;
+  const nTeams = r.settings.mode !== 'coop' && ['2', '3', '4'].includes(r.settings.teams) ? +r.settings.teams : 0;
   const slots = $('player-slots');
   slots.innerHTML = '';
   for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -268,7 +268,12 @@ function renderSettings(isHost) {
     `<button class="mode-card${s.mode === k ? ' on' : ''}" data-k="mode" data-v="${k}" ${isHost ? '' : 'disabled'}><b>${m.icon} ${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>`;
   game += seg('Dificultad', 'difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]), s.difficulty, isHost);
   if (s.mode !== 'coop') {
-    game += seg('Equipos', 'teams', [['off', 'Cada uno a lo suyo'], ['2', '🚩 2 equipos'], ['3', '🚩 3 equipos']], s.teams || 'off', isHost);
+    // Solo los repartos que cuadran con los jugadores de la sala
+    const teamOpts = [['off', 'Cada uno a lo suyo'], ...validTeamCounts(n).map((k) => [String(k), n % k
+      ? t('🚩 {k} equipos ({a} contra {b})', { k, a: Math.ceil(n / k), b: Math.floor(n / k) })
+      : t('🚩 {k} equipos de {s}', { k, s: n / k })])];
+    game += seg('Equipos', 'teams', teamOpts, s.teams || 'off', isHost);
+    if (validTeamCounts(n).length === 0) game += `<p class="set-hint">${t('🚩 Para jugar en equipos hacen falta al menos 3 jugadores (añade bots).')}</p>`;
     if (s.teams && s.teams !== 'off') game += seg('Fuego amigo', 'friendlyFire', [['off', '🛡️ No: los compañeros no se dañan'], ['on', '💥 Sí: cuidado con tu equipo']], s.friendlyFire || 'off', isHost);
     game += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
     game += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
@@ -623,7 +628,7 @@ const GUIDE = [
     icon: '🎰', title: () => t('Modos y sorpresas'),
     body: () => `<div class="g-grid g-3">${Object.values(MODES).map((m) => card(m.icon, m.name, m.desc)).join('')}</div>
       <div class="g-grid g-2">
-        ${card('🚩', t('Equipos'), t('En versus y Pintabombas podéis jugar en 2 o 3 equipos. El anfitrión decide si hay fuego amigo.'))}
+        ${card('🚩', t('Equipos'), t('En versus y Pintabombas podéis jugar por equipos: 2, 3 o 4 según cuántos seáis. El anfitrión decide si hay fuego amigo.'))}
         ${card('🎰', t('Ruleta de ronda'), Object.values(MODIFIERS).map((m) => `${m.icon} ${m.name}`).join(' · '))}
       </div>`,
   },

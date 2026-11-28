@@ -58,8 +58,8 @@ export class Game {
     this.tickN = 0;
     this.nid = 1;
     this.players = new Map();
-    // Equipos (versus y pintabombas): 0 = sin equipos, 2 o 3 equipos
-    this.teams = this.pvp && ['2', '3'].includes(String(settings.teams)) ? +settings.teams : 0;
+    // Equipos (versus y pintabombas): 0 = sin equipos, 2, 3 o 4 equipos (según validTeamCounts)
+    this.teams = this.pvp && ['2', '3', '4'].includes(String(settings.teams)) ? +settings.teams : 0;
     this.teamWins = Array(this.teams).fill(0);
     for (const pl of players) {
       const p = this.makePlayer(pl);

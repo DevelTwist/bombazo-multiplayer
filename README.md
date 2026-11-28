@@ -138,7 +138,18 @@ equipos, ruleta, cantidad de objetos y **qué objetos y maldiciones pueden salir
 Todos / Clásico / Ninguno).
 
 ### Equipos
-En versus se puede jugar en **2 o 3 equipos**. Se reparten solos y cada uno puede cambiarse de
+En versus y Pintabombas se puede jugar por equipos, y los repartos dependen de cuántos seáis
+(siempre al menos 2 por equipo):
+
+| Jugadores | Equipos posibles |
+|---|---|
+| 1–2 | ninguno |
+| 3, 4, 5, 7 | 2 |
+| 6 | 2 (3 contra 3) o 3 (de 2) |
+| 8 | 2 (4 contra 4) o 4 (de 2) |
+
+Si alguien entra o sale y el reparto deja de tener sentido, la sala lo ajusta sola y lo avisa en el chat.
+Se reparten solos y cada uno puede cambiarse de
 equipo con un clic en su ficha. No hay fuego amigo entre compañeros (tu propia bomba sí te daña) y los
 fantasmas no asustan a su equipo. Gana el último equipo con alguien en pie.
 

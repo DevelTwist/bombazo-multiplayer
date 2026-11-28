@@ -102,7 +102,17 @@ export const TEAMS = [
   { name: 'Rojo', color: '#ff5c5c' },
   { name: 'Azul', color: '#4dabf7' },
   { name: 'Verde', color: '#51cf66' },
+  { name: 'Amarillo', color: '#ffd43b' },
 ];
+
+// Repartos de equipos que tienen sentido con n jugadores:
+// 2 equipos desde 3 jugadores (si es impar queda desigual); 3 o 4 equipos solo si salen exactos y de 2 o más.
+export function validTeamCounts(n) {
+  const out = [];
+  if (n >= 3) out.push(2);
+  for (const k of [3, 4]) if (n % k === 0 && n / k >= 2) out.push(k);
+  return out;
+}
 
 export const ENEMY_INFO = {
   chispa: { name: 'Chispa', desc: 'Bolita eléctrica que deambula sin rumbo. No la toques.' },
