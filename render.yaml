@@ -1,0 +1,11 @@
+# Despliegue en Render.com (plan gratuito). En Render: New → Blueprint → elige este repo.
+services:
+  - type: web
+    name: bombazo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true

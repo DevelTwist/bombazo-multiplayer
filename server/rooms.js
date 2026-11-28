@@ -1,0 +1,285 @@
+// Gestión de salas: código de 4 letras, anfitrión, ajustes, bots y chat.
+import { Game } from './game.js';
+import { MAX_PLAYERS, TICK_MS } from '../shared/constants.js';
+import { MAPS } from '../shared/maps.js';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const BOT_NAMES = ['Robotito', 'Doña Mecha', 'Tuerca', 'Pepe Bot', 'Bum-Bum', 'Sr. Fusible', 'La Bombi', 'Chatarrín', 'Petaca', 'Mecánica Lola'];
+const BOT_COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595'];
+const BOT_HATS = ['gorra', 'fiesta', 'chef', 'helice', 'vaquero', 'vikingo', 'brote', 'copa'];
+const BOT_EYES = ['normal', 'angry', 'sleepy', 'cute'];
+const DEFAULT_LOOK = { color: '#ff6b6b', hat: 'none', eyes: 'normal', bomb: 'clasica' };
+const MAP_IDS = new Set(['random', ...MAPS.map((m) => m.id)]);
+
+let nextId = 1;
+const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
+const pickOne = (a) => a[(Math.random() * a.length) | 0];
+const clean = (s, max) => String(s ?? '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, max);
+
+function cleanLook(l) {
+  const look = { ...DEFAULT_LOOK };
+  if (!l || typeof l !== 'object') return look;
+  if (/^#[0-9a-fA-F]{6}$/.test(l.color)) look.color = l.color;
+  for (const k of ['hat', 'eyes', 'bomb']) if (/^[a-z]{1,16}$/.test(l[k])) look[k] = l[k];
+  return look;
+}
+
+export class RoomManager {
+  constructor() { this.rooms = new Map(); }
+
+  onConnection(ws) {
+    const c = { id: 'p' + nextId++, ws, name: 'Frijolito', look: { ...DEFAULT_LOOK }, level: 1, room: null };
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+    ws.on('message', (raw) => {
+      let m;
+      try { m = JSON.parse(raw); } catch { return; }
+      if (!m || typeof m.t !== 'string') return;
+      try { this.handle(c, m); } catch (err) { console.error('Error manejando mensaje', m.t, err); }
+    });
+    ws.on('close', () => this.leave(c));
+    send(ws, { t: 'welcome', id: c.id });
+  }
+
+  handle(c, m) {
+    switch (m.t) {
+      case 'hello':
+        c.name = clean(m.name, 14) || 'Frijolito';
+        c.look = cleanLook(m.look);
+        c.level = Math.max(1, Math.min(99, m.level | 0));
+        if (c.room) c.room.updateMember(c);
+        break;
+      case 'create': {
+        this.leave(c);
+        const room = new Room(this.newCode(), this);
+        this.rooms.set(room.code, room);
+        room.join(c);
+        break;
+      }
+      case 'join': {
+        const code = clean(m.code, 4).toUpperCase();
+        const room = this.rooms.get(code);
+        if (!room) return send(c.ws, { t: 'error', msg: 'No existe ninguna sala con ese código.' });
+        if (c.room === room) return room.sendRoom();
+        if (room.members.size >= MAX_PLAYERS) return send(c.ws, { t: 'error', msg: 'La sala está llena (máximo 6).' });
+        this.leave(c);
+        room.join(c);
+        break;
+      }
+      case 'leave':
+        this.leave(c);
+        send(c.ws, { t: 'left' });
+        break;
+      case 'ping':
+        send(c.ws, { t: 'pong', ts: m.ts });
+        break;
+      default:
+        if (c.room) c.room.handle(c, m);
+    }
+  }
+
+  leave(c) {
+    const r = c.room;
+    if (!r) return;
+    r.leave(c);
+    if (r.humanCount() === 0) {
+      r.destroy();
+      this.rooms.delete(r.code);
+    }
+  }
+
+  newCode() {
+    for (;;) {
+      let code = '';
+      for (let i = 0; i < 4; i++) code += CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0];
+      if (!this.rooms.has(code)) return code;
+    }
+  }
+
+  heartbeat(wss) {
+    for (const ws of wss.clients) {
+      if (!ws.isAlive) { ws.terminate(); continue; }
+      ws.isAlive = false;
+      try { ws.ping(); } catch { /* ignorar */ }
+    }
+  }
+}
+
+class Room {
+  constructor(code, manager) {
+    this.code = code;
+    this.manager = manager;
+    this.members = new Map();
+    this.hostId = null;
+    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto' };
+    this.game = null;
+    this.timer = null;
+    this.botN = 0;
+  }
+
+  humanCount() { let n = 0; for (const m of this.members.values()) if (!m.bot) n++; return n; }
+
+  join(c) {
+    c.room = this;
+    this.members.set(c.id, { id: c.id, name: c.name, look: c.look, level: c.level, ready: false, bot: false, client: c });
+    if (!this.hostId) this.hostId = c.id;
+    this.system(`${c.name} ha entrado en la sala`);
+    this.sendRoom();
+    if (this.game) send(c.ws, { t: 'roundStart', ...this.game.fullState(), spectator: true });
+  }
+
+  leave(c) {
+    const m = this.members.get(c.id);
+    this.members.delete(c.id);
+    c.room = null;
+    if (this.game) this.game.removePlayer(c.id);
+    if (this.hostId === c.id) {
+      const next = [...this.members.values()].find((o) => !o.bot);
+      this.hostId = next ? next.id : null;
+      if (next) this.system(`${next.name} es el nuevo anfitrión`);
+    }
+    if (m) this.system(`${m.name} se ha ido`);
+    this.sendRoom();
+  }
+
+  updateMember(c) {
+    const m = this.members.get(c.id);
+    if (!m) return;
+    m.name = c.name; m.look = c.look; m.level = c.level;
+    this.sendRoom();
+  }
+
+  handle(c, m) {
+    const me = this.members.get(c.id);
+    if (!me) return;
+    const isHost = c.id === this.hostId;
+    switch (m.t) {
+      case 'in':
+        if (this.game) this.game.input(c.id, m);
+        break;
+      case 'emote':
+        if (this.game) this.game.emote(c.id, m.e);
+        break;
+      case 'chat': {
+        const text = clean(m.text, 140);
+        if (text) this.broadcast({ t: 'chat', from: me.name, color: me.look.color, text });
+        break;
+      }
+      case 'ready':
+        me.ready = !!m.v;
+        this.sendRoom();
+        break;
+      case 'settings': {
+        if (!isHost || this.game) return;
+        const s = this.settings;
+        const v = m.s || {};
+        if (['versus', 'coop'].includes(v.mode)) s.mode = v.mode;
+        if (MAP_IDS.has(v.map)) s.map = v.map;
+        if ([1, 2, 3, 5].includes(+v.rounds)) s.rounds = +v.rounds;
+        if ([3, 5, 8].includes(+v.waves)) s.waves = +v.waves;
+        if (['on', 'off'].includes(v.enemies)) s.enemies = v.enemies;
+        if (['facil', 'normal', 'dificil', 'pesadilla'].includes(v.difficulty)) s.difficulty = v.difficulty;
+        if (['auto', 'normal', 'big'].includes(v.size)) s.size = v.size;
+        if (['normal', 'lots', 'chaos'].includes(v.items)) s.items = v.items;
+        this.sendRoom();
+        break;
+      }
+      case 'addBot': {
+        if (!isHost || this.game || this.members.size >= MAX_PLAYERS) return;
+        const used = new Set([...this.members.values()].map((o) => o.name));
+        const name = BOT_NAMES.find((n) => !used.has(n)) || `Bot ${++this.botN}`;
+        const id = 'b' + nextId++;
+        this.members.set(id, {
+          id, name, level: 1 + ((Math.random() * 20) | 0), ready: true, bot: true,
+          look: { color: pickOne(BOT_COLORS), hat: pickOne(BOT_HATS), eyes: pickOne(BOT_EYES), bomb: 'clasica' },
+        });
+        this.system(`🤖 ${name} se une a la fiesta`);
+        this.sendRoom();
+        break;
+      }
+      case 'kick': {
+        if (!isHost || this.game) return;
+        const target = this.members.get(m.id);
+        if (!target || target.id === c.id) return;
+        if (target.bot) {
+          this.members.delete(target.id);
+          this.system(`🤖 ${target.name} ha sido desconectado`);
+          this.sendRoom();
+        } else {
+          send(target.client.ws, { t: 'kicked' });
+          this.manager.leave(target.client);
+        }
+        break;
+      }
+      case 'start': {
+        if (!isHost || this.game) return;
+        if (this.settings.mode === 'versus' && this.members.size < 2) {
+          return send(c.ws, { t: 'error', msg: 'Para el modo versus hacen falta al menos 2 jugadores. ¡Añade un bot!' });
+        }
+        this.startGame();
+        break;
+      }
+    }
+  }
+
+  startGame() {
+    const players = [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, bot: m.bot }));
+    this.inGame = new Set(players.map((p) => p.id));
+    this.game = new Game({
+      players,
+      settings: { ...this.settings },
+      broadcast: (msg) => this.broadcast(msg),
+      onMatchEnd: () => this.endGame(),
+    });
+    this.sendRoom();
+    let last = performance.now();
+    let acc = 0;
+    this.timer = setInterval(() => {
+      const now = performance.now();
+      acc += now - last;
+      last = now;
+      let n = 0;
+      while (acc >= TICK_MS && n < 4) {
+        acc -= TICK_MS; n++;
+        try { this.game?.tick(); } catch (err) { console.error('Error en tick', err); }
+        if (!this.game) break;
+      }
+      if (acc > TICK_MS * 4) acc = 0;
+    }, 8);
+  }
+
+  endGame() {
+    clearInterval(this.timer);
+    this.timer = null;
+    this.game = null;
+    for (const m of this.members.values()) if (!m.bot) m.ready = false;
+    this.sendRoom();
+  }
+
+  destroy() {
+    clearInterval(this.timer);
+    this.game = null;
+  }
+
+  system(text) { this.broadcast({ t: 'chat', system: true, text }); }
+
+  sendRoom() {
+    this.broadcast({
+      t: 'room',
+      room: {
+        code: this.code,
+        hostId: this.hostId,
+        settings: this.settings,
+        inGame: !!this.game,
+        players: [...this.members.values()].map((m) => ({ id: m.id, name: m.name, look: m.look, level: m.level, ready: m.ready, bot: m.bot })),
+      },
+    });
+  }
+
+  broadcast(msg) {
+    const s = typeof msg === 'string' ? msg : JSON.stringify(msg);
+    for (const m of this.members.values()) {
+      if (!m.bot && m.client.ws.readyState === 1) m.client.ws.send(s);
+    }
+  }
+}
