@@ -15,6 +15,8 @@ import {
 } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
+// Código de sala: 6 letras y números, en mayúsculas
+const cleanCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const app = {
@@ -159,12 +161,12 @@ $('inp-name').addEventListener('change', (e) => {
 $('btn-create').onclick = () => { audio.unlock(); audio.play('ui'); net.send({ t: 'create' }); };
 $('btn-join').onclick = () => {
   audio.unlock();
-  const code = $('inp-code').value.replace(/\D/g, '');
-  if (code.length !== 6) return toast('El código de sala tiene 6 números', 'bad');
+  const code = cleanCode($('inp-code').value);
+  if (code.length !== 6) return toast('El código de sala tiene 6 letras y números', 'bad');
   net.send({ t: 'join', code });
 };
 $('inp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
-$('inp-code').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+$('inp-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
 $('btn-help').onclick = () => { audio.unlock(); openHelp(); };
 $('btn-custom').onclick = () => { audio.unlock(); openCustom(); };
 $('btn-custom-lobby').onclick = () => { audio.unlock(); openCustom(); };
@@ -615,7 +617,7 @@ requestAnimationFrame(animate);
 })();
 
 showScreen('home');
-if (app.pendingJoin) $('inp-code').value = app.pendingJoin.replace(/\D/g, '').slice(0, 6);
+if (app.pendingJoin) $('inp-code').value = cleanCode(app.pendingJoin);
 void drawFrijolito;
 
 // Iconos propios en lugar de emojis en todo el HTML estático, y favicon del juego

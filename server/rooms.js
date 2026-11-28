@@ -3,7 +3,9 @@ import { Game } from './game.js';
 import { MAX_PLAYERS, TICK_MS, ITEM_INFO, CURSE_INFO } from '../shared/constants.js';
 import { MAPS } from '../shared/maps.js';
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+// Letras y números sin los que se confunden (0/O, 1/I/L)
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const cleanCode = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 const BOT_NAMES = ['Robotito', 'Doña Mecha', 'Tuerca', 'Pepe Bot', 'Bum-Bum', 'Sr. Fusible', 'La Bombi', 'Chatarrín', 'Petaca', 'Mecánica Lola'];
 const BOT_COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b', '#20c997', '#f06595'];
 const BOT_HATS = ['gorra', 'fiesta', 'chef', 'helice', 'vaquero', 'vikingo', 'brote', 'copa'];
@@ -60,7 +62,7 @@ export class RoomManager {
         break;
       }
       case 'join': {
-        const code = String(m.code ?? '').replace(/\D/g, '').slice(0, 6);
+        const code = cleanCode(m.code);
         const room = this.rooms.get(code);
         if (!room) return send(c.ws, { t: 'error', msg: 'No existe ninguna sala con ese código.' });
         if (c.room === room) return room.sendRoom();
@@ -93,8 +95,10 @@ export class RoomManager {
 
   newCode() {
     for (;;) {
-      // 6 cifras: fácil de dictar y de escribir en el móvil
-      const code = String(100000 + Math.floor(Math.random() * 900000));
+      // 6 caracteres con letras y números (siempre al menos una letra y un número)
+      let code = '';
+      for (let i = 0; i < 6; i++) code += CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0];
+      if (!/[A-Z]/.test(code) || !/[0-9]/.test(code)) continue;
       if (!this.rooms.has(code)) return code;
     }
   }
