@@ -465,7 +465,6 @@ export class ClientGame {
       decoys, scorch: this.scorch, graveState: a.graves, graveIndex: this.graveIndex,
       paint: this.paint, paintColors: this.paintColor(),
       meArrow: meP && sinceStart < 4.5 && meP.alive ? { x: meP.x, y: meP.y } : null,
-      meCell: prefs.myTile && this.me && this.me.alive && !this.spectator ? { x: Math.floor(this.me.x), y: Math.floor(this.me.y) } : null,
       dark: this.mod === 'apagon' && this.phase !== 'roundOver',
       tiltTarget: this.tiltUntil > this.t ? this.tiltDir * 0.045 : 0,
     });

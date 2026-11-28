@@ -9,7 +9,6 @@ const DEFAULTS = {
   shake: true, // temblor de pantalla
   particles: 'full', // 'full' | 'reduced'
   names: true, // nombres sobre los jugadores
-  myTile: true, // marcar la casilla donde caerá tu bomba
   ping: true, // mostrar el ping en la partida
   vibration: true, // vibración del mando
   reduceMotion: false, // menos destellos, temblores, inclinaciones y partículas

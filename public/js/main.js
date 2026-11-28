@@ -585,7 +585,7 @@ const GUIDE = [
         ${card('💥', t('Rompe cajas'), t('Al romperlas a veces sueltan objetos que te hacen más fuerte.'))}
         ${card('🏆', t('Gana rondas'), t('El último en pie gana la ronda. Quien llegue antes a las rondas pactadas, gana la partida.'))}
       </div>
-      <p class="g-tip">💡 ${t('Truco: la casilla amarilla bajo tu Frijolito es donde caerá tu bomba.')}</p>`,
+      <p class="g-tip">💡 ${t('Truco: al soltar la tecla, tu Frijolito termina el paso y se queda centrado en su casilla, así sabes dónde caerá la bomba.')}</p>`,
   },
   {
     icon: '🎮', title: () => t('Controles'),
@@ -798,7 +798,6 @@ function renderPrefs() {
       ${prefRow('Partículas', `<div class="seg"><button class="seg-btn${prefs.particles === 'full' ? ' on' : ''}" data-part="full">${t('Completas')}</button><button class="seg-btn${prefs.particles === 'reduced' ? ' on' : ''}" data-part="reduced">${t('Reducidas')}</button></div>`)}
       ${prefRow('Reducir movimiento', prefSwitch('reduceMotion'), 'Menos destellos, temblores y partículas')}
       ${prefRow('Nombres sobre los jugadores', prefSwitch('names'))}
-      ${prefRow('Marcar mi casilla', prefSwitch('myTile'))}
       ${prefRow('Mostrar ping', prefSwitch('ping'))}
     </section>
     <section class="pref-sec"><h3>🎮 ${t('Controles')}</h3>

@@ -426,17 +426,6 @@ export class Renderer {
     for (const [i, b] of v.burning) {
       if (grid[i] !== T_CRATE) this.drawCrate(ctx, (i % this.W) * TS, Math.floor(i / this.W) * TS, b, i % this.W, Math.floor(i / this.W));
     }
-    // casilla donde caerá tu bomba
-    if (v.meCell) {
-      const { x, y } = v.meCell;
-      const pulse = 0.35 + Math.sin(t * 5) * 0.12;
-      ctx.strokeStyle = `rgba(255,212,59,${pulse})`;
-      ctx.fillStyle = `rgba(255,212,59,${pulse * 0.25})`;
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([7, 5]);
-      ctx.beginPath(); ctx.roundRect(x * TS + 4, y * TS + 4, TS - 8, TS - 8, 9); ctx.fill(); ctx.stroke();
-      ctx.setLineDash([]);
-    }
     // objetos
     for (const it of v.items) drawItem(ctx, it.x * TS + TS / 2, it.y * TS + TS / 2, TS, it.type, t);
     // sombras del cielo
