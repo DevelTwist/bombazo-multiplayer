@@ -32,6 +32,21 @@ node test/net.js
 levanta el servidor, conecta clientes WebSocket reales y comprueba que la predicción del cliente
 coincide con el servidor.
 
+## Prueba de carga
+
+Simula salas llenas de jugadores contra un servidor real (local o Render) y mide cuándo empieza a sufrir:
+
+```bash
+npm run load -- --url https://tu-juego.onrender.com
+```
+
+Añade una sala de 6 jugadores falsos cada 30 s (hasta 10) y, en cada escalón, mide las actualizaciones por
+segundo que llegan (deben ser 30), los tirones de más de 100 ms y el ping. Se para sola cuando el servidor
+deja de ir fluido. Opciones: `--max 10` (salas), `--step 30` (segundos por escalón), `--size big`.
+
+Referencia en local (Apple M2 Pro): 30 salas / 180 jugadores fluidos usando ~28 % de un núcleo
+(≈1 % de núcleo por sala). Ojo: la prueba consume tráfico de tu cuota de Render mientras dura.
+
 ## Jugar con amigos por internet (gratis)
 
 ### Opción A — al momento, sin desplegar nada
