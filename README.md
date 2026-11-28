@@ -111,6 +111,11 @@ El mando vibra con las explosiones cercanas, al coger objetos y al morir.
 - **🤝 Cazamonstruos** — cooperativo por oleadas. Si mueres, resucitas al acabar la oleada. La última
   trae al **Rey Petardo**. El fuego amigo existe.
 
+### Duración de la ronda y muerte súbita
+- **Duración:** Auto (2:00 en mapa normal, 2:30 en grande, 3:00 en extra grande), 1:30, 2:00, 3:00 o 4:00.
+- **Muerte súbita** (Todos contra todos): al acabarse el tiempo llueven regalos explosivos cada vez más rápido y
+  apuntando a los vivos. Si se desactiva, al acabarse el tiempo termina la ronda: gana quien quede solo; si no, empate.
+
 ### Tamaño del mapa
 - **Auto** (por defecto): 17×13 hasta 4 jugadores, **21×15 con 5 o 6 y 25×17 con 7 u 8**.
 - También se puede forzar Normal o Grande desde la sala.

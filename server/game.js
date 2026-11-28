@@ -137,7 +137,10 @@ export class Game {
     this.events = [];
     this.itemsVer = 1;
     this.sentItemsVer = 0;
-    this.timeLeft = ROUND_TIME + (this.size === 'xl' ? 60 : this.big ? 30 : 0);
+    // Duración de la ronda: elegida en la sala, o automática según el tamaño del mapa (2:00 / 2:30 / 3:00)
+    const chosen = Number(s.roundTime);
+    this.timeLeft = chosen >= 60 ? chosen : ROUND_TIME + (this.size === 'xl' ? 60 : this.big ? 30 : 0);
+    this.suddenOn = s.sudden !== 'off';
     this.diff = DIFFICULTY[s.difficulty] || DIFFICULTY.normal;
     this.respawnT = this.diff.respawn;
     this.sudden = false;
@@ -1168,7 +1171,15 @@ export class Game {
     }
     if (!this.sudden && this.mode === 'versus') {
       this.timeLeft -= DT;
-      if (this.timeLeft <= 0) { this.timeLeft = 0; this.sudden = true; this.ev({ type: 'sudden' }); }
+      if (this.timeLeft <= 0) {
+        this.timeLeft = 0;
+        if (!this.suddenOn) {
+          // Sin muerte súbita: se acaba la ronda (gana quien quede solo en pie; si no, empate)
+          if (this.phase === 'play') { this.phase = 'ending'; this.endT = 1.2; this.ev({ type: 'timeup' }); }
+          return;
+        }
+        this.sudden = true; this.ev({ type: 'sudden' });
+      }
       if (this.mod !== 'lluvia') return; // la ruleta "Lluvia de regalos" la adelanta (más suave)
     }
     if (this.sudden) this.suddenT += DT;

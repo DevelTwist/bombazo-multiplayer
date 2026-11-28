@@ -649,6 +649,10 @@ export class ClientGame {
       case 'burnItem':
         this.spawn({ type: 'smoke', x: e.x + 0.5, y: e.y + 0.5, vx: 0, vy: -1, life: 0.6, size: 10, color: 'rgba(40,40,40,.4)' });
         break;
+      case 'timeup':
+        audio.play('warn');
+        this.banner(t('⏰ ¡Se acabó el tiempo!'), '', 1200, 'small');
+        break;
       case 'sudden':
         audio.play('sudden');
         this.banner(t('⚠️ ¡MUERTE SÚBITA!'), t('Llueven regalos explosivos del cielo 🎁'), 2400, 'danger');

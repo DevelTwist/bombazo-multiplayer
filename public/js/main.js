@@ -272,6 +272,14 @@ function renderSettings(isHost) {
     if (s.teams && s.teams !== 'off') game += seg('Fuego amigo', 'friendlyFire', [['off', '🛡️ No: los compañeros no se dañan'], ['on', '💥 Sí: cuidado con tu equipo']], s.friendlyFire || 'off', isHost);
     game += seg('Rondas para ganar', 'rounds', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], s.rounds, isHost);
     game += seg('Monstruos', 'enemies', [['on', '👾 Con monstruos'], ['off', 'Sin monstruos']], s.enemies === 'off' ? 'off' : 'on', isHost);
+    const autoTime = n >= 7 ? '3:00' : n >= 5 ? '2:30' : '2:00';
+    game += seg('Duración de la ronda', 'roundTime', [['auto', t('⏱️ Auto ({s})', { s: autoTime })], ['90', '1:30'], ['120', '2:00'], ['180', '3:00'], ['240', '4:00']], s.roundTime || 'auto', isHost);
+    if (s.mode === 'versus') {
+      game += seg('Muerte súbita', 'sudden', [['on', '🎁 Lluvia de regalos'], ['off', 'Desactivada']], s.sudden || 'on', isHost);
+      game += `<p class="set-hint">${t(s.sudden === 'off'
+        ? '⏰ Al acabarse el tiempo termina la ronda: si queda uno solo en pie gana; si no, empate.'
+        : '⏰ Al acabarse el tiempo empieza la muerte súbita: caen regalos explosivos, cada vez más rápido y apuntando a los vivos.')}</p>`;
+    }
   } else {
     game += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }

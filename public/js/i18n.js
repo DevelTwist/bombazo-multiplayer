@@ -369,6 +369,15 @@ const EN = {
   'Bombas': 'Bombs', 'Alcance': 'Range', 'Velocidad': 'Speed', 'Patada': 'Kick', 'Fuego perforante': 'Piercing fire', 'Escudo': 'Shield',
   '¡TÚ!': 'YOU!',
   'FRÁGIL': 'FRAGILE',
+  // duración y muerte súbita
+  'Duración de la ronda': 'Round length',
+  '⏱️ Auto ({s})': '⏱️ Auto ({s})',
+  'Muerte súbita': 'Sudden death',
+  '🎁 Lluvia de regalos': '🎁 Gift rain',
+  'Desactivada': 'Off',
+  '⏰ Al acabarse el tiempo termina la ronda: si queda uno solo en pie gana; si no, empate.': '⏰ When time runs out the round ends: if only one player is standing they win; otherwise it’s a draw.',
+  '⏰ Al acabarse el tiempo empieza la muerte súbita: caen regalos explosivos, cada vez más rápido y apuntando a los vivos.': '⏰ When time runs out, sudden death begins: explosive gifts fall, faster and faster, aimed at whoever is still alive.',
+  '⏰ ¡Se acabó el tiempo!': '⏰ Time’s up!',
   // tarjeta de fin de ronda
   'Gana la partida quien llegue a {n} rondas': 'First to {n} rounds wins the match',
   'Siguiente ronda en {n}…': 'Next round in {n}…',

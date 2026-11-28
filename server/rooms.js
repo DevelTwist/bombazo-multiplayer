@@ -167,7 +167,7 @@ class Room {
     this.manager = manager;
     this.members = new Map();
     this.hostId = null;
-    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [], teams: 'off', roulette: 'on', friendlyFire: 'off' };
+    this.settings = { mode: 'versus', map: 'random', rounds: 3, waves: 5, enemies: 'on', items: 'normal', difficulty: 'normal', size: 'auto', itemsOff: [], cursesOff: [], teams: 'off', roulette: 'on', friendlyFire: 'off', roundTime: 'auto', sudden: 'on' };
     this.game = null;
     this.timer = null;
     this.botN = 0;
@@ -259,6 +259,8 @@ class Room {
         if (['facil', 'normal', 'dificil', 'pesadilla'].includes(v.difficulty)) s.difficulty = v.difficulty;
         if (['auto', 'normal', 'big', 'xl'].includes(v.size)) s.size = v.size;
         if (['on', 'off'].includes(v.friendlyFire)) s.friendlyFire = v.friendlyFire;
+        if (['auto', '90', '120', '180', '240'].includes(String(v.roundTime))) s.roundTime = String(v.roundTime);
+        if (['on', 'off'].includes(v.sudden)) s.sudden = v.sudden;
         if (Array.isArray(v.itemsOff)) s.itemsOff = [...new Set(v.itemsOff.filter((x) => x in ITEM_INFO))];
         if (Array.isArray(v.cursesOff)) s.cursesOff = [...new Set(v.cursesOff.filter((x) => x in CURSE_INFO))];
         if (['on', 'off'].includes(v.roulette)) s.roulette = v.roulette;
