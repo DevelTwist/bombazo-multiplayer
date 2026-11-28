@@ -226,6 +226,46 @@ const ICONS = {
     line([[-26, -42], [-26, 44]], INK, 8); line([[-26, -42], [-26, 44]], '#adb5bd', 3);
     path('M-24,-40 C-4,-48 10,-30 34,-38 L34,6 C10,14 -4,-4 -24,4 Z', grad(-24, 0, 34, 0, ['#ff8787', '#e03131']));
   },
+  // Señuelo: un Frijolito de juguete con antifaz y llave de cuerda
+  decoy: (t) => {
+    const k = Math.sin(t * 6) * 0.25;
+    C.save(); C.translate(32, 4); C.rotate(k);
+    rrect(-4, -4, 14, 8, 3, '#adb5bd');
+    ellipse(14, -6, 7, 9, '#dee2e6'); ellipse(14, 6, 7, 9, '#dee2e6');
+    C.restore();
+    ellipse(-12, 40, 9, 5, '#7048e8'); ellipse(10, 40, 9, 5, '#7048e8');
+    ellipse(0, 4, 32, 36, rgrad(0, 4, 36, ['#e5dbff', '#b197fc', '#7048e8']));
+    gloss(-14, -16, 8, 5);
+    path('M-28,-10 C-18,-18 -6,-14 0,-8 C6,-14 18,-18 28,-10 C28,2 18,6 8,2 C4,0 -4,0 -8,2 C-18,6 -28,2 -28,-10 Z', '#2a1446', false);
+    circle(-13, -6, 4, '#fff', false); circle(13, -6, 4, '#fff', false);
+    begin(); C.arc(0, 14, 9, P * 0.15, P * 0.85); C.strokeStyle = INK; C.lineWidth = 4; C.stroke();
+  },
+  // Imán de herradura con líneas de atracción
+  magnet: () => {
+    for (const r of [44, 36]) { begin(); C.arc(0, 6, r, P * 1.15, P * 1.85); C.strokeStyle = 'rgba(255,255,255,.55)'; C.lineWidth = 3; C.stroke(); }
+    begin(); C.arc(0, 4, 26, P, 0, true); C.strokeStyle = INK; C.lineWidth = 30; C.stroke();
+    begin(); C.arc(0, 4, 26, P, 0, true); C.strokeStyle = '#f03e3e'; C.lineWidth = 20; C.stroke();
+    rrect(-36, -30, 20, 24, 3, '#e9ecef'); rrect(16, -30, 20, 24, 3, '#e9ecef');
+    rrect(-36, -6, 20, 10, 2, '#e03131'); rrect(16, -6, 20, 10, 2, '#e03131');
+    gloss(-18, 18, 8, 4, 0.45);
+  },
+  // Mano de zombi saliendo de la tierra
+  zombie: (t) => {
+    ellipse(0, 34, 40, 12, '#6b4b31');
+    C.save(); C.rotate(Math.sin(t * 8) * 0.08);
+    for (const [x, h] of [[-18, 26], [-6, 34], [6, 32], [17, 24]]) rrect(x - 6, 2 - h, 12, h + 8, 6, '#8ce99a');
+    rrect(-24, -4, 46, 36, 12, '#8ce99a');
+    path('M-30,10 C-40,0 -34,-12 -24,-6 L-22,6 Z', '#8ce99a');
+    rrect(-26, 22, 50, 10, 3, '#5c4033');
+    C.restore();
+  },
+  // Lápida con cruz
+  tomb: () => {
+    ellipse(0, 40, 40, 8, '#4c7a46');
+    path('M-28,40 L-28,-14 C-28,-38 28,-38 28,-14 L28,40 Z', grad(-28, 0, 28, 0, ['#a8a8bb', '#e0e0ea', '#9a9aae']));
+    fatLine([[0, -24], [0, 14]], '#6c6c84', 5); fatLine([[-12, -10], [12, -10]], '#6c6c84', 5);
+    for (const x of [-22, -10, 2, 14]) poly([[x, 40], [x + 4, 30], [x + 8, 40]], '#69a35f', false);
+  },
   gift: () => {
     rrect(-34, -8, 68, 48, 6, grad(0, -8, 0, 40, ['#ff8787', '#e03131']));
     rrect(-40, -22, 80, 18, 5, '#f03e3e');
@@ -561,7 +601,7 @@ const EMOJI = {
   '✋': 'hand', '🙅': 'cross', '💬': 'chat', '⚔': 'swords', '🤝': 'team', '👾': 'monster', '🌊': 'wave', '⏳': 'hourglass',
   '⚠': 'warning', '🎯': 'target', '🥇': 'medal1', '🥈': 'medal2', '🥉': 'medal3', '🔒': 'lock', '🔓': 'unlock',
   '🎮': 'gamepad', '📱': 'phone', '👀': 'eye', '🎲': 'dice', '🌳': 'tree', '🧊': 'ice', '🏭': 'factory', '🌋': 'volcano',
-  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🧨': 'boom', '🧤': 'glove', '🥔': 'potato', '🧈': 'butter', '⛵': 'ship', '🎰': 'roulette', '🌙': 'moon', '🚩': 'flag', '🟢': 'dot_green',
+  '🌀': 'portal', '🌪': 'tornado', '💥': 'boom', '🛍': 'bag', '🦠': 'germ', '💫': 'sparkle', '🤦': 'boom', '😈': 'nightmare', '🧨': 'boom', '🧤': 'glove', '🥔': 'potato', '🧈': 'butter', '⛵': 'ship', '🎰': 'roulette', '🌙': 'moon', '🚩': 'flag', '🎭': 'decoy', '🧲': 'magnet', '🧟': 'zombie', '🪦': 'tomb', '🟢': 'dot_green',
   '🔴': 'dot_red', '🍞': null, '🍿': null, '💅': null, '⚽': null,
 };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

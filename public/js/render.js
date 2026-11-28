@@ -208,11 +208,37 @@ export class Renderer {
     }
     if (th.crypt) {
       if (border) {
-        // verja de hierro
-        ctx.fillStyle = '#1b1b26'; ctx.fillRect(px, py + 14, TS, 4); ctx.fillRect(px, py + TS - 14, TS, 4);
-        for (const xx of [6, 18, 30, 42]) {
-          ctx.fillRect(px + xx - 2, py + 6, 4, TS - 10);
-          ctx.beginPath(); ctx.moveTo(px + xx - 4, py + 8); ctx.lineTo(px + xx, py + 1); ctx.lineTo(px + xx + 4, py + 8); ctx.fill();
+        const corner = (x === 0 || x === this.W - 1) && (y === 0 || y === this.H - 1);
+        ctx.fillStyle = '#1d1a2b'; ctx.fillRect(px, py, TS, TS);
+        if (corner) {
+          // pilar de piedra con farolillo
+          ctx.fillStyle = '#4a4a5e'; ctx.beginPath(); ctx.roundRect(px + 6, py + 6, TS - 12, TS - 10, 5); ctx.fill();
+          ctx.fillStyle = '#7a7a92'; ctx.beginPath(); ctx.roundRect(px + 3, py + 3, TS - 6, 10, 4); ctx.fill();
+          ctx.fillStyle = 'rgba(255,214,120,.9)'; ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2 + 4, 5, 0, 7); ctx.fill();
+          const glow = ctx.createRadialGradient(px + TS / 2, py + TS / 2 + 4, 2, px + TS / 2, py + TS / 2 + 4, TS * 0.6);
+          glow.addColorStop(0, 'rgba(255,200,100,.35)'); glow.addColorStop(1, 'rgba(255,200,100,0)');
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px + TS / 2, py + TS / 2 + 4, TS * 0.6, 0, 7); ctx.fill();
+        } else {
+          // verja orientada: las puntas miran hacia fuera del mapa y la base de piedra hacia dentro
+          const rot = y === 0 ? 0 : y === this.H - 1 ? Math.PI : x === 0 ? -Math.PI / 2 : Math.PI / 2;
+          ctx.save();
+          ctx.translate(px + TS / 2, py + TS / 2);
+          ctx.rotate(rot);
+          const h = TS / 2;
+          ctx.fillStyle = '#5c5c70'; ctx.fillRect(-h, h - 13, TS, 13);
+          ctx.fillStyle = '#7a7a92'; ctx.fillRect(-h, h - 13, TS, 3);
+          ctx.fillStyle = 'rgba(0,0,0,.25)';
+          for (const xx of [-h + 12, 4]) ctx.fillRect(xx, h - 10, 1.5, 10);
+          ctx.fillStyle = '#121019';
+          ctx.fillRect(-h, -h + 13, TS, 3.5);
+          ctx.fillRect(-h, h - 20, TS, 3.5);
+          for (const xx of [-h + 6, -h + 18, -h + 30, -h + 42]) {
+            ctx.fillRect(xx - 1.8, -h + 7, 3.6, TS - 18);
+            ctx.beginPath(); ctx.moveTo(xx - 4, -h + 9); ctx.lineTo(xx, -h + 1); ctx.lineTo(xx + 4, -h + 9); ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(160,160,200,.25)';
+          for (const xx of [-h + 6, -h + 18, -h + 30, -h + 42]) ctx.fillRect(xx - 1.8, -h + 7, 1.2, TS - 18);
+          ctx.restore();
         }
       } else {
         // cripta con cruz
