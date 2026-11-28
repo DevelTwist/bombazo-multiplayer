@@ -1,6 +1,6 @@
 {
   "name": "bombazo-online",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "BOMBAZO! — party game de bombas online para hasta 6 jugadores",
   "private": true,
   "type": "module",

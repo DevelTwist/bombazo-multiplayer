@@ -74,6 +74,7 @@ export class Input {
   }
 
   rumble(strong, weak, ms) {
+    if (this.vibration === false) return;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       const act = gp?.vibrationActuator;

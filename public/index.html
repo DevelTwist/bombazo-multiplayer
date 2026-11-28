@@ -21,13 +21,13 @@
       <div class="home-wrap">
         <header class="logo">
           <h1>BOMBAZO<span>!</span></h1>
-          <p class="tagline">La fiesta explosiva de los Frijolitos · de 1 a 6 jugadores online</p>
+          <p class="tagline" data-i18n="home.tagline">La fiesta explosiva de los Frijolitos · de 1 a 6 jugadores online</p>
         </header>
         <div class="home-grid">
           <div class="card profile-card">
             <canvas id="home-avatar"></canvas>
-            <button id="btn-custom" class="btn small">🎨 Personalizar</button>
-            <label class="field">Tu nombre<input id="inp-name" maxlength="14" autocomplete="off"></label>
+            <button id="btn-custom" class="btn small" data-i18n="home.custom">🎨 Personalizar</button>
+            <label class="field"><span data-i18n="home.name">Tu nombre</span><input id="inp-name" maxlength="14" autocomplete="off"></label>
             <div class="level">
               <div class="lvl-badge" id="home-lvl">1</div>
               <div class="lvl-info">
@@ -39,16 +39,17 @@
             <p class="totals" id="home-totals"></p>
           </div>
           <div class="card play-card">
-            <button id="btn-create" class="btn big primary">🎉 Crear sala</button>
-            <div class="or">o únete a la de un amigo</div>
+            <button id="btn-create" class="btn big primary" data-i18n="home.create">🎉 Crear sala</button>
+            <div class="or" data-i18n="home.or">o únete a la de un amigo</div>
             <div class="join-row">
-              <input id="inp-code" placeholder="ABC123" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Código de sala de 6 letras y números">
-              <button id="btn-join" class="btn big">Unirse</button>
+              <input id="inp-code" placeholder="ABC123" maxlength="6" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Código de sala de 6 letras y números" data-i18n-aria="home.codeAria">
+              <button id="btn-join" class="btn big" data-i18n="home.join">Unirse</button>
             </div>
-            <button id="btn-help" class="btn ghost">❓ Cómo se juega</button>
+            <div class="row-2"><button id="btn-help" class="btn ghost" data-i18n="home.help">❓ Cómo se juega</button><button id="btn-prefs" class="btn ghost" data-i18n="home.prefs">⚙️ Ajustes</button></div>
             <div id="conn-status" class="conn">⏳ Conectando…</div>
           </div>
         </div>
+        <footer id="build-tag" class="build-tag"></footer>
       </div>
     </section>
 
@@ -56,19 +57,19 @@
     <section id="screen-lobby" class="screen">
       <div class="lobby-wrap">
         <div class="lobby-head">
-          <button id="btn-leave" class="btn small ghost">← Salir</button>
-          <div class="room-code">Sala <b id="room-code">----</b></div>
-          <button id="btn-copy" class="btn small primary">🔗 Invitar amigos</button>
+          <div class="row-2"><button id="btn-leave" class="btn small ghost" data-i18n="lobby.leave">← Salir</button><button id="btn-prefs-lobby" class="btn small ghost" title="Ajustes" data-i18n-title="prefs.title">⚙️</button></div>
+          <div class="room-code"><span data-i18n="lobby.room">Sala</span> <b id="room-code">----</b></div>
+          <button id="btn-copy" class="btn small primary" data-i18n="lobby.invite">🔗 Invitar amigos</button>
         </div>
-        <div id="lobby-ingame" class="notice hidden">🎮 Hay una partida en curso: entrarás como espectador hasta la siguiente.</div>
+        <div id="lobby-ingame" class="notice hidden" data-i18n="lobby.ingame">🎮 Hay una partida en curso: entrarás como espectador hasta la siguiente.</div>
         <div class="lobby-grid">
           <div class="card players-card">
-            <h3>Jugadores <span id="pcount" class="muted">0/6</span><button id="btn-custom-lobby" class="btn small head-btn">🎨 Mi Frijolito</button></h3>
+            <h3><span data-i18n="lobby.players">Jugadores</span> <span id="pcount" class="muted">0/6</span><button id="btn-custom-lobby" class="btn small head-btn" data-i18n="lobby.myBean">🎨 Mi Frijolito</button></h3>
             <div id="player-slots" class="slots"></div>
-            <button id="btn-addbot" class="btn small">🤖 Añadir bot</button>
+            <button id="btn-addbot" class="btn small" data-i18n="lobby.addBot">🤖 Añadir bot</button>
           </div>
           <div class="card settings-card">
-            <h3>Ajustes <small id="settings-note" class="muted"></small></h3>
+            <h3><span data-i18n="lobby.settings">Ajustes</span> <small id="settings-note" class="muted"></small></h3>
             <div id="settings"></div>
             <div class="row">
               <button id="btn-ready" class="btn big">✋ ¡Estoy listo!</button>
@@ -76,11 +77,11 @@
             </div>
           </div>
           <div class="card chat-card">
-            <h3>Chat</h3>
+            <h3 data-i18n="lobby.chat">Chat</h3>
             <div id="chat-log"></div>
             <form id="chat-form">
-              <input id="chat-input" maxlength="140" placeholder="Di algo gracioso…" autocomplete="off">
-              <button class="btn small">Enviar</button>
+              <input id="chat-input" maxlength="140" placeholder="Di algo gracioso…" data-i18n-ph="lobby.chatPh" autocomplete="off">
+              <button class="btn small" data-i18n="lobby.send">Enviar</button>
             </form>
           </div>
         </div>
@@ -98,16 +99,17 @@
           <canvas id="cv"></canvas>
           <div id="feed"></div>
           <div id="banner" class="banner"></div>
-          <div id="spectate-tag" class="hidden">👀 Mirando · entras en la próxima partida</div>
+          <div id="spectate-tag" class="hidden" data-i18n="game.spectating">👀 Mirando · entras en la próxima partida</div>
         </div>
         <div id="hud-bottom">
           <div id="hud-stats"></div>
           <div id="hud-emotes"></div>
           <div class="hud-btns">
             <span id="ping" class="muted"></span>
-            <button id="btn-music" class="icon-btn" title="Música">🎵</button>
-            <button id="btn-mute" class="icon-btn" title="Sonido">🔊</button>
-            <button id="btn-quit" class="icon-btn" title="Salir">🚪</button>
+            <button id="btn-music" class="icon-btn" title="Música" data-i18n-title="game.music">🎵</button>
+            <button id="btn-mute" class="icon-btn" title="Sonido" data-i18n-title="game.sound">🔊</button>
+            <button id="btn-prefs-game" class="icon-btn" title="Ajustes" data-i18n-title="prefs.title">⚙️</button>
+            <button id="btn-quit" class="icon-btn" title="Salir" data-i18n-title="game.quit">🚪</button>
           </div>
         </div>
         <div id="touch" class="hidden">
@@ -124,26 +126,26 @@
   <!-- PERSONALIZAR -->
   <div id="modal-custom" class="modal hidden">
     <div class="modal-box custom-box">
-      <h2>🎨 Tu Frijolito</h2>
+      <h2 data-i18n="custom.title">🎨 Tu Frijolito</h2>
       <div class="custom-layout">
         <canvas id="custom-preview"></canvas>
         <div class="custom-right">
           <div class="tabs">
-            <button class="tab on" data-tab="color">Color</button>
-            <button class="tab" data-tab="body">Cuerpo</button>
-            <button class="tab" data-tab="pattern">Estampado</button>
-            <button class="tab" data-tab="hat">Sombrero</button>
-            <button class="tab" data-tab="eyes">Cara</button>
-            <button class="tab" data-tab="bomb">Bomba</button>
-            <button class="tab" data-tab="boom">Explosión</button>
+            <button class="tab on" data-tab="color" data-i18n="custom.color">Color</button>
+            <button class="tab" data-tab="body" data-i18n="custom.body">Cuerpo</button>
+            <button class="tab" data-tab="pattern" data-i18n="custom.pattern">Estampado</button>
+            <button class="tab" data-tab="hat" data-i18n="custom.hat">Sombrero</button>
+            <button class="tab" data-tab="eyes" data-i18n="custom.eyes">Cara</button>
+            <button class="tab" data-tab="bomb" data-i18n="custom.bomb">Bomba</button>
+            <button class="tab" data-tab="boom" data-i18n="custom.boom">Explosión</button>
           </div>
           <div id="custom-grid" class="opt-grid"></div>
-          <p class="muted small-note">Sube de nivel jugando para desbloquear más cosas.</p>
+          <p class="muted small-note" data-i18n="custom.note">Sube de nivel jugando para desbloquear más cosas.</p>
         </div>
       </div>
       <div class="row end">
-        <button id="btn-custom-cancel" class="btn ghost">Cancelar</button>
-        <button id="btn-custom-save" class="btn primary">Guardar</button>
+        <button id="btn-custom-cancel" class="btn ghost" data-i18n="common.cancel">Cancelar</button>
+        <button id="btn-custom-save" class="btn primary" data-i18n="common.save">Guardar</button>
       </div>
     </div>
   </div>
@@ -151,47 +153,47 @@
   <!-- AYUDA -->
   <div id="modal-help" class="modal hidden">
     <div class="modal-box help-box">
-      <h2>❓ Cómo se juega</h2>
+      <h2 data-i18n="help.title">❓ Cómo se juega</h2>
       <div class="help-cols">
         <div>
-          <h3>Controles</h3>
+          <h3 data-i18n="help.controls">Controles</h3>
           <ul class="keys">
-            <li><kbd>WASD</kbd> / <kbd>←↑↓→</kbd> moverse</li>
-            <li><kbd>Espacio</kbd> / <kbd>J</kbd> poner bomba</li>
-            <li><kbd>E</kbd> / <kbd>K</kbd> / <kbd>Shift</kbd> usar especial</li>
-            <li><kbd>1</kbd>…<kbd>6</kbd> emotes</li>
-            <li>📱 En móvil: joystick a la izquierda, botones a la derecha</li>
-            <li>🎮 <b>Mando Xbox:</b> stick/cruceta mover · <kbd>A</kbd> bomba · <kbd>B</kbd>/<kbd>X</kbd>/<kbd>Y</kbd> especial · <kbd>LB</kbd><kbd>RB</kbd><kbd>LT</kbd><kbd>RT</kbd> emotes</li>
-            <li>🎮 <b>Mando PS4/PS5:</b> <kbd>✕</kbd> bomba · <kbd>○</kbd>/<kbd>□</kbd>/<kbd>△</kbd> especial · <kbd>L1</kbd><kbd>R1</kbd><kbd>L2</kbd><kbd>R2</kbd> emotes</li>
-            <li>🎮 En la sala: <kbd>A</kbd>/<kbd>✕</kbd> listo (o añadir bot si eres anfitrión) · <kbd>Start</kbd>/<kbd>Options</kbd> empezar</li>
+            <li data-i18n="help.keys1"><kbd>WASD</kbd> / <kbd>←↑↓→</kbd> moverse</li>
+            <li data-i18n="help.keys2"><kbd>Espacio</kbd> / <kbd>J</kbd> poner bomba</li>
+            <li data-i18n="help.keys3"><kbd>E</kbd> / <kbd>K</kbd> / <kbd>Shift</kbd> usar especial</li>
+            <li data-i18n="help.keys4"><kbd>1</kbd>…<kbd>6</kbd> emotes</li>
+            <li data-i18n="help.keys5">📱 En móvil: joystick a la izquierda, botones a la derecha</li>
+            <li data-i18n="help.keys6">🎮 <b>Mando Xbox:</b> stick/cruceta mover · <kbd>A</kbd> bomba · <kbd>B</kbd>/<kbd>X</kbd>/<kbd>Y</kbd> especial · <kbd>LB</kbd><kbd>RB</kbd><kbd>LT</kbd><kbd>RT</kbd> emotes</li>
+            <li data-i18n="help.keys7">🎮 <b>Mando PS4/PS5:</b> <kbd>✕</kbd> bomba · <kbd>○</kbd>/<kbd>□</kbd>/<kbd>△</kbd> especial · <kbd>L1</kbd><kbd>R1</kbd><kbd>L2</kbd><kbd>R2</kbd> emotes</li>
+            <li data-i18n="help.keys8">🎮 En la sala: <kbd>A</kbd>/<kbd>✕</kbd> listo (o añadir bot si eres anfitrión) · <kbd>Start</kbd>/<kbd>Options</kbd> empezar</li>
           </ul>
-          <h3>Mecánicas locas</h3>
+          <h3 data-i18n="help.mechanics">Mecánicas locas</h3>
           <ul class="tips">
-            <li>👻 <b>Si mueres no te aburres:</b> vuelves como fantasma y si tocas a un vivo le das un susto (controles al revés o lentitud). Quien se asusta queda inmune unos segundos, y cuantos más fantasmas hay, más tardan en recargar.</li>
-            <li>🧨 <b>Espanta fantasmas:</b> una explosión o un escudo los mandan a una esquina del mapa.</li>
-            <li>🥔 <b>Patata caliente:</b> explota a los 8 segundos. Tócale a otro para pasársela… y que se la coma él.</li>
-            <li>🧤 <b>Guante:</b> con el especial lanzas tu bomba 3 casillas por encima de muros y cajas.</li>
-            <li>🎰 <b>Ruleta de ronda:</b> cada ronda trae una sorpresa: apagón, pista de hielo, bombas gigantes, fútbol bomba…</li>
-            <li>🚩 <b>Equipos:</b> 2 o 3 equipos, sin fuego amigo entre compañeros (tu propia bomba sí te daña).</li>
-            <li>💀 <b>Maldiciones contagiosas:</b> toca a otro jugador para pasársela.</li>
-            <li>🍌 <b>Cáscaras de plátano:</b> quien las pisa sale patinando sin control.</li>
-            <li>🦵 <b>Patada:</b> camina contra una bomba para lanzarla. ¡Atraviesa portales!</li>
-            <li>🎁 <b>Muerte súbita:</b> a los 2 minutos llueven regalos explosivos.</li>
-            <li>💥 Al morir sueltas parte de tus objetos por el mapa.</li>
+            <li data-i18n="help.tips9">👻 <b>Si mueres no te aburres:</b> vuelves como fantasma y si tocas a un vivo le das un susto (controles al revés o lentitud). Quien se asusta queda inmune unos segundos, y cuantos más fantasmas hay, más tardan en recargar.</li>
+            <li data-i18n="help.tips10">🧨 <b>Espanta fantasmas:</b> una explosión o un escudo los mandan a una esquina del mapa.</li>
+            <li data-i18n="help.tips11">🥔 <b>Patata caliente:</b> explota a los 8 segundos. Tócale a otro para pasársela… y que se la coma él.</li>
+            <li data-i18n="help.tips12">🧤 <b>Guante:</b> con el especial lanzas tu bomba 3 casillas por encima de muros y cajas.</li>
+            <li data-i18n="help.tips13">🎰 <b>Ruleta de ronda:</b> cada ronda trae una sorpresa: apagón, pista de hielo, bombas gigantes, fútbol bomba…</li>
+            <li data-i18n="help.tips14">🚩 <b>Equipos:</b> 2 o 3 equipos. Por defecto sin fuego amigo (tu propia bomba sí te daña); el anfitrión puede activarlo.</li>
+            <li data-i18n="help.tips15">💀 <b>Maldiciones contagiosas:</b> toca a otro jugador para pasársela.</li>
+            <li data-i18n="help.tips16">🍌 <b>Cáscaras de plátano:</b> quien las pisa sale patinando sin control.</li>
+            <li data-i18n="help.tips17">🦵 <b>Patada:</b> camina contra una bomba para lanzarla. ¡Atraviesa portales!</li>
+            <li data-i18n="help.tips18">🎁 <b>Muerte súbita:</b> a los 2 minutos llueven regalos explosivos.</li>
+            <li data-i18n="help.tips19">💥 Al morir sueltas parte de tus objetos por el mapa.</li>
           </ul>
-          <h3>Maldiciones</h3>
+          <h3 data-i18n="help.curses">Maldiciones</h3>
           <div id="help-curses" class="pills"></div>
         </div>
         <div>
-          <h3>Objetos</h3>
+          <h3 data-i18n="help.items">Objetos</h3>
           <div id="help-items" class="help-grid"></div>
-          <h3>Monstruos</h3>
+          <h3 data-i18n="help.monsters">Monstruos</h3>
           <div id="help-enemies" class="help-grid"></div>
-          <h3>Mapas</h3>
+          <h3 data-i18n="help.maps">Mapas</h3>
           <div id="help-maps" class="help-grid"></div>
         </div>
       </div>
-      <div class="row end"><button id="btn-help-close" class="btn primary">¡A jugar!</button></div>
+      <div class="row end"><button id="btn-help-close" class="btn primary" data-i18n="help.close">¡A jugar!</button></div>
     </div>
   </div>
 
@@ -199,7 +201,16 @@
   <div id="modal-results" class="modal hidden">
     <div class="modal-box results-box">
       <div id="results-body"></div>
-      <div class="row end"><button id="btn-results-close" class="btn primary big">Volver a la sala</button></div>
+      <div class="row end"><button id="btn-results-close" class="btn primary big" data-i18n="results.back">Volver a la sala</button></div>
+    </div>
+  </div>
+
+  <!-- AJUSTES -->
+  <div id="modal-prefs" class="modal hidden">
+    <div class="modal-box prefs-box">
+      <h2 id="prefs-title">⚙️ Ajustes</h2>
+      <div id="prefs-body"></div>
+      <div class="row end"><button id="btn-prefs-close" class="btn primary">Cerrar</button></div>
     </div>
   </div>
 

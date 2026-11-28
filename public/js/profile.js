@@ -1,4 +1,5 @@
 // Perfil local: nombre, aspecto, experiencia, niveles y desbloqueos.
+import { t } from './i18n.js';
 const KEY = 'bombazo.profile.v1';
 
 export const COLORS = [
@@ -146,10 +147,10 @@ export function saveProfile(p) {
 export function unlocksAt(lvl) {
   const out = [];
   for (const [list, kind] of [[COLORS, 'Color'], [BODIES, 'Cuerpo'], [PATTERNS, 'Estampado'], [HATS, 'Sombrero'], [EYES, 'Cara'], [BOMBS, 'Bomba'], [BOOMS, 'Explosión']]) {
-    for (const o of list) if (o.lvl === lvl) out.push(`${kind}: ${o.name}`);
+    for (const o of list) if (o.lvl === lvl) out.push(`${t(kind)}: ${o.name}`);
   }
-  const t = TITLES.find(([l]) => l === lvl);
-  if (t) out.push(`Título: ${t[1]}`);
+  const ti = TITLES.find(([l]) => l === lvl);
+  if (ti) out.push(`${t('Título')}: ${ti[1]}`);
   return out;
 }
 
@@ -158,19 +159,20 @@ export function xpFromMatch(summary, myId) {
   const me = summary.players.find((p) => p.id === myId);
   if (!me) return { total: 0, lines: [] };
   const s = me.stats;
-  const lines = [['Participar', 25]];
-  if (summary.mode === 'versus') {
-    if (s.wins) lines.push([`Rondas ganadas ×${s.wins}`, s.wins * 40]);
-    if (summary.winnerId === myId) lines.push(['¡Campeón de la partida!', 100]);
-    if (summary.teams && summary.winnerTeam === me.team) lines.push(['¡Tu equipo ganó la partida!', 80]);
+  const lines = [[t('Participar'), 25]];
+  if (summary.mode === 'coop') {
+    if (s.waves) lines.push([t('Oleadas superadas ×{n}', { n: s.waves }), s.waves * 30]);
+    if (summary.coop?.result === 'win') lines.push([t('¡Victoria en equipo!'), 150]);
   } else {
-    if (s.waves) lines.push([`Oleadas superadas ×${s.waves}`, s.waves * 30]);
-    if (summary.coop?.result === 'win') lines.push(['¡Victoria en equipo!', 150]);
+    if (s.wins) lines.push([t('Rondas ganadas ×{n}', { n: s.wins }), s.wins * 40]);
+    if (summary.winnerId === myId) lines.push([t('¡Campeón de la partida!'), 100]);
+    if (summary.teams && summary.winnerTeam === me.team) lines.push([t('¡Tu equipo ganó la partida!'), 80]);
+    if (summary.mode === 'paint' && s.paint) lines.push([t('Pintura ×{n}', { n: s.paint }), Math.round(s.paint / 4)]);
   }
-  if (s.kills) lines.push([`Eliminaciones ×${s.kills}`, s.kills * 15]);
-  if (s.enemies) lines.push([`Monstruos ×${s.enemies}`, s.enemies * 6]);
-  if (s.items) lines.push([`Objetos ×${s.items}`, s.items * 2]);
-  if (s.boos) lines.push([`Sustos de fantasma ×${s.boos}`, s.boos * 5]);
+  if (s.kills) lines.push([t('Eliminaciones ×{n}', { n: s.kills }), s.kills * 15]);
+  if (s.enemies) lines.push([t('Monstruos ×{n}', { n: s.enemies }), s.enemies * 6]);
+  if (s.items) lines.push([t('Objetos ×{n}', { n: s.items }), s.items * 2]);
+  if (s.boos) lines.push([t('Sustos de fantasma ×{n}', { n: s.boos }), s.boos * 5]);
   return { total: lines.reduce((a, [, v]) => a + v, 0), lines };
 }
 
@@ -179,15 +181,16 @@ export function awards(summary) {
   const ps = summary.players;
   if (!ps.length) return [];
   const best = (key, min = 1) => {
-    const top = ps.reduce((a, b) => (b.stats[key] > a.stats[key] ? b : a));
-    return top.stats[key] >= min ? top : null;
+    const top = ps.reduce((a, b) => ((b.stats[key] || 0) > (a.stats[key] || 0) ? b : a));
+    return (top.stats[key] || 0) >= min ? top : null;
   };
   const out = [];
-  const k = best('kills'); if (k) out.push(['🎯', 'Francotirador', k.name, `${k.stats.kills} eliminaciones`]);
-  const su = best('suicides'); if (su) out.push(['🤦', 'Kamikaze oficial', su.name, `se voló ${su.stats.suicides} ${su.stats.suicides === 1 ? 'vez' : 'veces'}`]);
-  const it = best('items', 3); if (it) out.push(['🛍️', 'Compradora compulsiva', it.name, `${it.stats.items} objetos`]);
-  const en = best('enemies'); if (en) out.push(['👾', 'Exterminador', en.name, `${en.stats.enemies} monstruos`]);
-  const bo = best('boos'); if (bo) out.push(['👻', 'Fantasma pesado', bo.name, `${bo.stats.boos} sustos`]);
-  const bm = best('bombs', 5); if (bm) out.push(['💣', 'Gatillo fácil', bm.name, `${bm.stats.bombs} bombas puestas`]);
+  const k = best('kills'); if (k) out.push(['🎯', t('Francotirador'), k.name, t('{n} eliminaciones', { n: k.stats.kills })]);
+  const su = best('suicides'); if (su) out.push(['🤦', t('Kamikaze oficial'), su.name, t(su.stats.suicides === 1 ? 'se voló {n} vez' : 'se voló {n} veces', { n: su.stats.suicides })]);
+  const it = best('items', 3); if (it) out.push(['🛍️', t('Compradora compulsiva'), it.name, t('{n} objetos', { n: it.stats.items })]);
+  const en = best('enemies'); if (en) out.push(['👾', t('Exterminador'), en.name, t('{n} monstruos', { n: en.stats.enemies })]);
+  const bo = best('boos'); if (bo) out.push(['👻', t('Fantasma pesado'), bo.name, t('{n} sustos', { n: bo.stats.boos })]);
+  const bm = best('bombs', 5); if (bm) out.push(['💣', t('Gatillo fácil'), bm.name, t('{n} bombas puestas', { n: bm.stats.bombs })]);
+  if (summary.mode === 'paint') { const pa = best('paint', 10); if (pa) out.push(['🎨', t('Picasso'), pa.name, t('{n} casillas pintadas', { n: pa.stats.paint })]); }
   return out;
 }

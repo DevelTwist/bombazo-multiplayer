@@ -7,6 +7,16 @@ class AudioFX {
     this.musicTimer = null;
     this.step = 0;
     this.song = 0;
+    this.vol = { master: 0.8, sfx: 0.9, music: 0.6 };
+  }
+
+  // Volúmenes de 0 a 100 (página de Ajustes)
+  setVolumes(master, sfx, music) {
+    this.vol = { master: master / 100, sfx: sfx / 100, music: music / 100 };
+    if (!this.ctx) return;
+    this.master.gain.value = 0.5 * this.vol.master;
+    this.sfx.gain.value = 0.9 * this.vol.sfx;
+    this.mus.gain.value = 0.22 * this.vol.music;
   }
 
   unlock() {
@@ -15,10 +25,10 @@ class AudioFX {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = 0.5 * this.vol.master;
     this.master.connect(this.ctx.destination);
-    this.sfx = this.ctx.createGain(); this.sfx.gain.value = 0.9; this.sfx.connect(this.master);
-    this.mus = this.ctx.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.master);
+    this.sfx = this.ctx.createGain(); this.sfx.gain.value = 0.9 * this.vol.sfx; this.sfx.connect(this.master);
+    this.mus = this.ctx.createGain(); this.mus.gain.value = 0.22 * this.vol.music; this.mus.connect(this.master);
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0);

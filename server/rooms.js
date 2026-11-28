@@ -150,7 +150,7 @@ class Room {
     c.room = this;
     this.members.set(c.id, { id: c.id, name: c.name, look: c.look, level: c.level, ready: false, bot: false, client: c, team: this.smallestTeam() });
     if (!this.hostId) this.hostId = c.id;
-    this.system(`${c.name} ha entrado en la sala`);
+    this.system('{name} ha entrado en la sala', { name: c.name });
     this.sendRoom();
     if (this.game) send(c.ws, { t: 'roundStart', ...this.game.fullState(), spectator: true });
   }
@@ -163,9 +163,9 @@ class Room {
     if (this.hostId === c.id) {
       const next = [...this.members.values()].find((o) => !o.bot);
       this.hostId = next ? next.id : null;
-      if (next) this.system(`${next.name} es el nuevo anfitrión`);
+      if (next) this.system('{name} es el nuevo anfitrión', { name: next.name });
     }
-    if (m) this.system(`${m.name} se ha ido`);
+    if (m) this.system('{name} se ha ido', { name: m.name });
     this.sendRoom();
   }
 
@@ -234,7 +234,7 @@ class Room {
           id, name, level: 1 + ((Math.random() * 20) | 0), ready: true, bot: true, team: this.smallestTeam(),
           look: { color: pickOne(BOT_COLORS), hat: pickOne(BOT_HATS), eyes: pickOne(BOT_EYES), bomb: 'clasica', body: pickOne(BOT_BODIES), pattern: pickOne(BOT_PATTERNS), boom: pickOne(BOT_BOOMS) },
         });
-        this.system(`🤖 ${name} se une a la fiesta`);
+        this.system('🤖 {name} se une a la fiesta', { name });
         this.sendRoom();
         break;
       }
@@ -244,7 +244,7 @@ class Room {
         if (!target || target.id === c.id) return;
         if (target.bot) {
           this.members.delete(target.id);
-          this.system(`🤖 ${target.name} ha sido desconectado`);
+          this.system('🤖 {name} ha sido desconectado', { name: target.name });
           this.sendRoom();
         } else {
           send(target.client.ws, { t: 'kicked' });
@@ -305,7 +305,8 @@ class Room {
     this.game = null;
   }
 
-  system(text) { this.broadcast({ t: 'chat', system: true, text }); }
+  // Mensaje del sistema: plantilla en español + parámetros (el cliente lo traduce)
+  system(text, p = {}) { this.broadcast({ t: 'chat', system: true, text, p }); }
 
   sendRoom() {
     this.broadcast({

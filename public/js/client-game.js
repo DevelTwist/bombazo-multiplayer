@@ -9,6 +9,8 @@ import { audio } from './audio.js';
 import { renderAvatar } from './draw.js';
 import { BOOM_STYLES } from './render.js';
 import { emo, splitIcon } from './icons.js';
+import { t } from './i18n.js';
+import { prefs } from './prefs.js';
 
 const INTERP = 2.3; // ticks de retraso para interpolar a los demás
 const $ = (id) => document.getElementById(id);
@@ -32,7 +34,7 @@ const HOW_MSGS = {
 };
 const PICK_TEXT = {
   bomb: '+1 💣', fire: '+1 🔥', speed: '¡Turbo!', kick: '¡Patada!', pierce: '¡Perforante!', shield: '¡Escudo!',
-  remote: '¡Detonador!', banana: '¡Plátanos!', mega: '¡MEGABOMBA!', skull: '¡Maldición!',
+  remote: '¡Detonador!', banana: '¡Plátanos!', mega: '¡MEGABOMBA!', skull: '¡Maldición!', glove: '¡Guante!', decoy: '¡Señuelo!', magnet: '¡Imán!',
 };
 
 export class ClientGame {
@@ -124,11 +126,14 @@ export class ClientGame {
     $('spectate-tag').classList.toggle('hidden', !this.spectator);
     this.buildPlayerChips();
     this.hudCache = {};
-    const title = this.mode === 'coop' ? `Cazamonstruos · ${this.mapDef.emoji} ${this.mapDef.name}` : `Ronda ${this.round} · ${this.mapDef.emoji} ${this.mapDef.name}`;
+    const mapLabel = `${this.mapDef.emoji} ${this.mapDef.name}`;
+    const title = this.mode === 'coop' ? t('Cazamonstruos · {map}', { map: mapLabel })
+      : this.mode === 'paint' ? t('Pintabombas · Ronda {n} · {map}', { n: this.round, map: mapLabel })
+      : t('Ronda {n} · {map}', { n: this.round, map: mapLabel });
     const mod = this.mod && MODIFIERS[this.mod];
-    this.banner(title, mod ? `🎰 Ruleta: ${mod.icon} ${mod.name}. ${mod.desc}` : this.mapDef.desc, mod ? 2200 : 1400);
+    this.banner(title, mod ? t('🎰 Ruleta: {icon} {name}. {desc}', { icon: mod.icon, name: mod.name, desc: mod.desc }) : this.mapDef.desc, mod ? 2200 : 1400);
     audio.startMusic(Math.max(0, ['patio', 'glaciar', 'fabrica', 'volcan', 'jardin', 'barco'].indexOf(this.mapDef.id)));
-    if (msg.spectator) this.toastFeed('👀 Partida en curso: miras hasta la siguiente.');
+    if (msg.spectator) this.toastFeed(t('👀 Partida en curso: miras hasta la siguiente.'));
   }
 
   buildPlayerChips() {
@@ -200,8 +205,8 @@ export class ClientGame {
 
   onRoundEnd(msg) {
     if (msg.coop) {
-      if (msg.coop === 'win') { this.banner('🏆 ¡VICTORIA!', `Habéis limpiado las ${msg.waves} oleadas. ¡Equipazo!`, 3000); audio.play('win'); this.confetti(60); }
-      else { this.banner('💀 Derrota', `Caísteis en la oleada ${msg.wave} de ${msg.waves}. ¡Otra!`, 3000); audio.play('lose'); }
+      if (msg.coop === 'win') { this.banner(t('🏆 ¡VICTORIA!'), t('Habéis limpiado las {n} oleadas. ¡Equipazo!', { n: msg.waves }), 3000); audio.play('win'); this.confetti(60); }
+      else { this.banner(t('💀 Derrota'), t('Caísteis en la oleada {w} de {n}. ¡Otra!', { w: msg.wave, n: msg.waves }), 3000); audio.play('lose'); }
       return;
     }
     const w = msg.winner ? this.info.get(msg.winner) : null;
@@ -210,12 +215,12 @@ export class ClientGame {
     if (msg.paint) {
       this.paintScores = msg.paint;
       const total = msg.paint.reduce((a, b) => a + b, 0) || 1;
-      const name = (k) => (this.teams ? `Equipo ${TEAMS[k].name}` : this.info.get(this.paintOwners[k])?.name || '¿?');
+      const name = (k) => (this.teams ? t('Equipo {name}', { name: TEAMS[k].name }) : this.info.get(this.paintOwners[k])?.name || '¿?');
       const line = msg.paint.map((v, k) => `${name(k)} ${Math.round((v / total) * 100)}%`).join('   ');
       if (this.teams && msg.teamWins) this.teamWins = msg.teamWins;
       const mine = this.teams ? this.info.get(this.myId)?.team === msg.winnerTeam : msg.winner === this.myId;
       const has = this.teams ? msg.winnerTeam !== null && msg.winnerTeam !== undefined : !!msg.winner;
-      this.banner(has ? `🎨 ¡${this.teams ? 'Gana el equipo ' + TEAMS[msg.winnerTeam].name : (mine ? 'Has pintado más que nadie' : w.name + ' pinta más')}!` : '🎨 ¡Empate de pintura!', line, 3800);
+      this.banner(has ? (this.teams ? t('🎨 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }) : mine ? t('🎨 ¡Has pintado más que nadie!') : t('🎨 ¡{name} pinta más!', { name: w.name })) : t('🎨 ¡Empate de pintura!'), line, 3800);
       audio.play(mine ? 'win' : 'ui');
       if (mine) this.confetti(70);
       return;
@@ -224,23 +229,23 @@ export class ClientGame {
       this.teamWins = msg.teamWins || this.teamWins;
       const line = this.teamWins.map((n, t) => `${TEAMS[t].name} ${'★'.repeat(n)}${'☆'.repeat(Math.max(0, this.target - n))}`).join('   ');
       if (msg.winnerTeam === null || msg.winnerTeam === undefined) {
-        this.banner('💥 ¡EMPATE!', line, 3500);
+        this.banner(t('💥 ¡EMPATE!'), line, 3500);
         audio.play('lose');
         return;
       }
       const mine = this.info.get(this.myId)?.team === msg.winnerTeam;
-      this.banner(`🚩 ¡Gana el equipo ${TEAMS[msg.winnerTeam].name}!`, line, 3500);
+      this.banner(t('🚩 ¡Gana el equipo {name}!', { name: TEAMS[msg.winnerTeam].name }), line, 3500);
       audio.play(mine ? 'win' : 'ui');
       if (mine) this.confetti(70);
       return;
     }
     if (w) {
       const isMe = msg.winner === this.myId;
-      this.banner(isMe ? '🏆 ¡HAS GANADO LA RONDA!' : `🏆 ${w.name} gana la ronda`, this.winsLine(), 3500);
+      this.banner(isMe ? t('🏆 ¡HAS GANADO LA RONDA!') : t('🏆 {name} gana la ronda', { name: w.name }), this.winsLine(), 3500);
       audio.play(isMe ? 'win' : 'ui');
       if (isMe) this.confetti(70);
     } else {
-      this.banner('💥 ¡EMPATE!', 'Nadie sobrevivió. Así se hace.', 3500);
+      this.banner(t('💥 ¡EMPATE!'), t('Nadie sobrevivió. Así se hace.'), 3500);
       audio.play('lose');
     }
   }
@@ -398,7 +403,7 @@ export class ClientGame {
       decoys, scorch: this.scorch, graveState: a.graves, graveIndex: this.graveIndex,
       paint: this.paint, paintColors: this.paintColor(),
       meArrow: meP && sinceStart < 4.5 && meP.alive ? { x: meP.x, y: meP.y } : null,
-      meCell: this.me && this.me.alive && !this.spectator ? { x: Math.floor(this.me.x), y: Math.floor(this.me.y) } : null,
+      meCell: prefs.myTile && this.me && this.me.alive && !this.spectator ? { x: Math.floor(this.me.x), y: Math.floor(this.me.y) } : null,
       dark: this.mod === 'apagon' && this.phase !== 'roundOver',
       tiltTarget: this.tiltUntil > this.t ? this.tiltDir * 0.045 : 0,
     });
@@ -481,7 +486,7 @@ export class ClientGame {
       case 'pick': {
         const it = ITEM_INFO[e.it];
         audio.play(e.it === 'skull' ? 'skull' : 'pick', { vol: e.id === this.myId ? 1 : 0.4 });
-        this.text(e.x + 0.5, e.y + 0.2, PICK_TEXT[e.it] || it?.name || '', e.it === 'skull' ? '#e599f7' : '#ffe066', e.id === this.myId ? 15 : 12);
+        this.text(e.x + 0.5, e.y + 0.2, PICK_TEXT[e.it] ? t(PICK_TEXT[e.it]) : it?.name || '', e.it === 'skull' ? '#e599f7' : '#ffe066', e.id === this.myId ? 15 : 12);
         if (e.id === this.myId) this.input.rumble(0, e.it === 'skull' ? 0.7 : 0.25, e.it === 'skull' ? 250 : 70);
         if (e.id === this.myId && it && e.it !== 'skull') this.toastFeed(`${it.icon} <b>${it.name}</b>: ${it.desc}`, 'tip');
         break;
@@ -490,17 +495,17 @@ export class ClientGame {
         const c = CURSE_INFO[e.c];
         const p = pos(e.id);
         this.text(p.x, p.y - 0.5, `${c.icon} ${c.name}`, '#e599f7', 13);
-        if (e.id === this.myId) this.toastFeed(`💀 Estás maldito: <b>${c.name}</b>. ¡Toca a alguien para pasársela!`, 'bad');
+        if (e.id === this.myId) this.toastFeed(t('💀 Estás maldito: <b>{name}</b>. ¡Toca a alguien para pasársela!', { name: c.name }), 'bad');
         break;
       }
       case 'pass':
         if (e.c === 'potato') {
           const p = pos(e.to);
-          this.text(p.x, p.y - 0.6, '¡La llevas!', '#ffa94d', 15);
+          this.text(p.x, p.y - 0.6, t('¡La llevas!'), '#ffa94d', 15);
           audio.play('kick', { vol: 0.7 });
           if (e.to === this.myId) this.input.rumble(0.5, 0.5, 200);
-          this.addFeed(`🥔 ${esc(name(e.from))} le pasó la patata a ${esc(name(e.to))}`, e.to === this.myId ? 'bad' : '');
-        } else this.addFeed(`🦠 ${esc(name(e.from))} le pegó la maldición a ${esc(name(e.to))}`);
+          this.addFeed(t('🥔 {a} le pasó la patata a {b}', { a: esc(name(e.from)), b: esc(name(e.to)) }), e.to === this.myId ? 'bad' : '');
+        } else this.addFeed(t('🦠 {a} le pegó la maldición a {b}', { a: esc(name(e.from)), b: esc(name(e.to)) }));
         break;
       case 'die': {
         const isMe = e.id === this.myId;
@@ -513,13 +518,13 @@ export class ClientGame {
         this.spawn({ type: 'icon', icon: 'sparkle', x: e.x, y: e.y - 0.3, vx: 0, vy: -1.4, life: 1.2, size: 26 });
         let msg;
         const v = `<b>${esc(name(e.id))}</b>`, k = `<b>${esc(name(e.k))}</b>`;
-        if (e.how === 'kill') msg = pick(KILL_MSGS).replace('{k}', k).replace('{v}', v);
-        else if (e.how === 'self') msg = pick(SELF_MSGS).replace('{v}', v);
-        else msg = (HOW_MSGS[e.how] || HOW_MSGS.bomb).replace('{v}', v);
+        if (e.how === 'kill') msg = t(pick(KILL_MSGS)).replace('{k}', k).replace('{v}', v);
+        else if (e.how === 'self') msg = t(pick(SELF_MSGS)).replace('{v}', v);
+        else msg = t(HOW_MSGS[e.how] || HOW_MSGS.bomb).replace('{v}', v);
         this.addFeed(msg, isMe ? 'bad' : e.k === this.myId ? 'good' : '');
         if (isMe) {
           this.input.rumble(1, 0.8, 450);
-          this.banner('👻 ¡Te han frito!', 'Ahora eres un fantasma: toca a los vivos para darles un susto', 2600, 'small');
+          this.banner(t('👻 ¡Te han frito!'), t('Ahora eres un fantasma: toca a los vivos para darles un susto'), 2600, 'small');
         }
         this.hudCache = {};
         break;
@@ -527,14 +532,14 @@ export class ClientGame {
       case 'shield': {
         audio.play('shield');
         const p = pos(e.id);
-        this.text(p.x, p.y - 0.5, '¡Escudo roto!', '#63e6be', 13);
+        this.text(p.x, p.y - 0.5, t('¡Escudo roto!'), '#63e6be', 13);
         break;
       }
       case 'kick': audio.play('kick', { vol: this.nearVol(e.x, e.y) }); break;
       case 'slip': {
         audio.play('slip', { vol: e.id === this.myId ? 1 : 0.5 });
         const p = pos(e.id);
-        this.text(p.x, p.y - 0.5, pick(['¡Uaaah!', '¡Plátano!', '¡Ups!', '¡Socorrooo!']), '#ffe066', 14);
+        this.text(p.x, p.y - 0.5, t(pick(['¡Uaaah!', '¡Plátano!', '¡Ups!', '¡Socorrooo!'])), '#ffe066', 14);
         break;
       }
       case 'peel': audio.play('click'); break;
@@ -550,24 +555,24 @@ export class ClientGame {
       case 'boo': {
         audio.play('boo', { vol: e.to === this.myId || e.from === this.myId ? 1 : 0.5 });
         const p = pos(e.to);
-        this.text(p.x, p.y - 0.6, '¡BUUU! 👻', '#fff', 16);
+        this.text(p.x, p.y - 0.6, t('¡BUUU! 👻'), '#fff', 16);
         if (e.to === this.myId) this.input.rumble(0.3, 0.9, 300);
-        if (e.to === this.myId) this.toastFeed(`👻 ${esc(name(e.from))} te ha dado un susto de muerte`, 'bad');
+        if (e.to === this.myId) this.toastFeed(t('👻 {name} te ha dado un susto de muerte', { name: esc(name(e.from)) }), 'bad');
         break;
       }
       case 'emote': audio.play('emote', { vol: 0.5 }); break;
       case 'gulp':
         audio.play('gulp', { vol: this.nearVol(e.x, e.y) });
-        this.text(e.x, e.y - 0.5, e.n >= 3 ? '¡Hip!… 🤢' : '¡ÑAM!', '#d0bfff', 14);
+        this.text(e.x, e.y - 0.5, t(e.n >= 3 ? '¡Hip!… 🤢' : '¡ÑAM!'), '#d0bfff', 14);
         break;
       case 'burp':
         audio.play('burp');
-        this.text(e.x, e.y - 0.5, '¡BUUURP!', '#a9e34b', 18);
+        this.text(e.x, e.y - 0.5, t('¡BUUURP!'), '#a9e34b', 18);
         break;
       case 'ehit': audio.play('ehit', { vol: 0.5 }); break;
       case 'ekill':
         audio.play('ekill', { vol: this.nearVol(e.x, e.y) });
-        this.text(e.x, e.y - 0.4, e.t === 'jefe' ? '👑 ¡JEFE DERROTADO!' : `+1 ${ENEMY_INFO[e.t]?.name || ''}`, '#8ce99a', e.t === 'jefe' ? 18 : 12);
+        this.text(e.x, e.y - 0.4, e.t === 'jefe' ? t('👑 ¡JEFE DERROTADO!') : t('+1 {name}', { name: ENEMY_INFO[e.t]?.name || '' }), '#8ce99a', e.t === 'jefe' ? 18 : 12);
         for (let k = 0; k < 12; k++) {
           const a = Math.random() * 6.28;
           this.spawn({ type: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, life: 0.5, size: 5, color: pick(['#8ce99a', '#fff', '#ffe066']), drag: 3 });
@@ -585,39 +590,39 @@ export class ClientGame {
         break;
       case 'sudden':
         audio.play('sudden');
-        this.banner('⚠️ ¡MUERTE SÚBITA!', 'Llueven regalos explosivos del cielo 🎁', 2400, 'danger');
+        this.banner(t('⚠️ ¡MUERTE SÚBITA!'), t('Llueven regalos explosivos del cielo 🎁'), 2400, 'danger');
         break;
       case 'go':
         audio.play('go');
-        this.banner('¡BOMBAZO!', '', 800, 'count');
+        this.banner(t('¡BOMBAZO!'), '', 800, 'count');
         break;
       case 'wave':
         this.wave = e.n;
-        if (e.n > 1 || e.boss) this.banner(e.boss ? `👑 Oleada final ${e.n}/${e.of}` : `Oleada ${e.n}/${e.of}`, e.boss ? '¡Cuidado con el Rey Petardo!' : '¡Que vienen más!', 2000);
+        if (e.n > 1 || e.boss) this.banner(t(e.boss ? '👑 Oleada final {n}/{of}' : 'Oleada {n}/{of}', { n: e.n, of: e.of }), t(e.boss ? '¡Cuidado con el Rey Petardo!' : '¡Que vienen más!'), 2000);
         this.hudCache = {};
         break;
       case 'cleared':
         audio.play('win');
-        this.banner(`✅ ¡Oleada ${e.n} superada!`, 'Los fantasmas resucitan. Preparaos…', 2600, 'small');
+        this.banner(t('✅ ¡Oleada {n} superada!', { n: e.n }), t('Los fantasmas resucitan. Preparaos…'), 2600, 'small');
         break;
       case 'revive': {
         const p = pos(e.id);
-        this.text(p.x, p.y - 0.5, '¡De vuelta!', '#8ce99a', 14);
+        this.text(p.x, p.y - 0.5, t('¡De vuelta!'), '#8ce99a', 14);
         this.hudCache = {};
         break;
       }
       case 'left':
-        this.addFeed(`🚪 ${esc(e.name)} se ha ido`);
+        this.addFeed(t('🚪 {name} se ha ido', { name: esc(e.name) }));
         break;
       case 'scare': {
         audio.play('tp', { vol: e.id === this.myId || e.by === this.myId ? 1 : 0.5 });
-        this.text(e.x, e.y - 0.5, '👻 ¡Espantado!', '#ffe066', 14);
+        this.text(e.x, e.y - 0.5, t('👻 ¡Espantado!'), '#ffe066', 14);
         for (let k = 0; k < 10; k++) {
           const a = (k / 10) * Math.PI * 2;
           this.spawn({ type: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, life: 0.45, size: 4, color: '#fff', drag: 4 });
         }
-        if (e.id === this.myId) this.toastFeed('👻 ¡Te han espantado! Vuelves a una esquina', 'bad');
-        else if (e.by === this.myId) this.toastFeed(`🛡️ Tu escudo espantó a ${esc(name(e.id))}`, 'good');
+        if (e.id === this.myId) this.toastFeed(t('👻 ¡Te han espantado! Vuelves a una esquina'), 'bad');
+        else if (e.by === this.myId) this.toastFeed(t('🛡️ Tu escudo espantó a {name}', { name: esc(name(e.id)) }), 'good');
         break;
       }
       case 'throw':
@@ -629,12 +634,12 @@ export class ClientGame {
         break;
       case 'potato': {
         const p = pos(e.id);
-        this.text(p.x, p.y - 0.6, '🥔 ¡PATATAZO!', '#ff922b', 18);
+        this.text(p.x, p.y - 0.6, t('🥔 ¡PATATAZO!'), '#ff922b', 18);
         break;
       }
       case 'tiltWarn':
         audio.play('warn');
-        this.banner(e.dir === 2 ? '🌊 ¡Ola por estribor!' : '🌊 ¡Ola por babor!', 'Las bombas van a rodar hacia ese lado', 1600, 'small');
+        this.banner(t(e.dir === 2 ? '🌊 ¡Ola por estribor!' : '🌊 ¡Ola por babor!'), t('Las bombas van a rodar hacia ese lado'), 1600, 'small');
         break;
       case 'tilt':
         this.tiltDir = e.dir === 2 ? 1 : -1;
@@ -644,10 +649,10 @@ export class ClientGame {
         break;
       case 'decoy':
         audio.play('place', { vol: e.id === this.myId ? 1 : 0.5 });
-        if (e.id === this.myId) this.text(e.x + 0.5, e.y, '🎭 ¡Señuelo!', '#e599f7', 13);
+        if (e.id === this.myId) this.text(e.x + 0.5, e.y, t('🎭 ¡Señuelo!'), '#e599f7', 13);
         break;
       case 'decoyBoom':
-        this.text(e.x, e.y - 0.5, '¡Era un señuelo!', '#e599f7', 15);
+        this.text(e.x, e.y - 0.5, t('¡Era un señuelo!'), '#e599f7', 15);
         break;
       case 'magnet': {
         audio.play('tp', { vol: e.id === this.myId ? 1 : 0.5 });
@@ -655,7 +660,7 @@ export class ClientGame {
         for (const [x, y] of e.items || []) {
           for (let k = 0; k < 6; k++) this.spawn({ type: 'spark', x: x + 0.5, y: y + 0.5, vx: (p.x - x - 0.5) * 2.2, vy: (p.y - y - 0.5) * 2.2, life: 0.45, size: 4, color: '#ff8787' });
         }
-        this.text(p.x, p.y - 0.6, `🧲 ${e.items?.length ? '+' + e.items.length : '¡Fuera bombas!'}`, '#ff8787', 14);
+        this.text(p.x, p.y - 0.6, `🧲 ${e.items?.length ? '+' + e.items.length : t('¡Fuera bombas!')}`, '#ff8787', 14);
         break;
       }
       case 'gwarn':
@@ -667,17 +672,22 @@ export class ClientGame {
         break;
       case 'grab': {
         const p = pos(e.id);
-        this.text(p.x, p.y - 0.6, '¡Te pillé! 🧟', '#8ce99a', 14);
-        if (e.id === this.myId) { this.input.rumble(0.6, 0.6, 400); this.toastFeed('🧟 ¡Una mano de zombi te tiene agarrado!', 'bad'); }
+        this.text(p.x, p.y - 0.6, t('¡Te pillé! 🧟'), '#8ce99a', 14);
+        if (e.id === this.myId) { this.input.rumble(0.6, 0.6, 400); this.toastFeed(t('🧟 ¡Una mano de zombi te tiene agarrado!'), 'bad'); }
         break;
       }
       case 'reinforce':
-        this.addFeed('👾 ¡Han llegado refuerzos monstruosos!', 'bad');
+        this.addFeed(t('👾 ¡Han llegado refuerzos monstruosos!'), 'bad');
         break;
     }
   }
 
-  spawn(p) { p.max = p.life; if (this.particles.length < 600) this.particles.push(p); }
+  spawn(p) {
+    // Partículas reducidas: se queda solo una de cada tres (los textos siempre)
+    if ((prefs.particles === 'reduced' || prefs.reduceMotion) && p.type !== 'text' && Math.random() < 0.66) return;
+    p.max = p.life;
+    if (this.particles.length < 600) this.particles.push(p);
+  }
   text(x, y, str, color, size = 13) {
     const { icon, text } = splitIcon(str);
     this.spawn({ type: 'text', x, y, vx: 0, vy: -0.9, life: 1.2, size, text, icon, color });
@@ -725,9 +735,9 @@ export class ClientGame {
     const mod = this.mod && MODIFIERS[this.mod];
     const modTag = mod ? `<small class="mod-tag" title="${mod.desc}">${mod.icon} ${mod.name}</small>` : '';
     if (this.mode === 'coop') {
-      this.setHtml('hud-timer', `<span>Oleada ${this.wave}/${this.waves}</span><small>👾 ${enemyCount}</small>${modTag}`);
+      this.setHtml('hud-timer', `<span>${t('Oleada {n}/{of}', { n: this.wave, of: this.waves })}</span><small>👾 ${enemyCount}</small>${modTag}`);
     } else if (this.sudden) {
-      this.setHtml('hud-timer', `<span class="danger">⚠️ MUERTE SÚBITA</span>${modTag}`);
+      this.setHtml('hud-timer', `<span class="danger">${t('⚠️ MUERTE SÚBITA')}</span>${modTag}`);
     } else {
       const tl = Math.max(0, this.timeLeft ?? 0);
       this.setHtml('hud-timer', `<span class="${tl <= 15 ? 'danger' : ''}">${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}</span>${modTag}`);
@@ -740,7 +750,7 @@ export class ClientGame {
       const alive = sp ? !!(sp.flags & 1) : false;
       const key = `chip-${p.id}`;
       const wins = this.teams ? this.teamWins[p.team] || 0 : p.wins || 0;
-      let sub = this.mode === 'coop' ? (alive ? 'vivo' : sp ? '👻 fantasma' : 'se fue') : `${'★'.repeat(wins)}${'☆'.repeat(Math.max(0, (this.target || 0) - wins))}`;
+      let sub = this.mode === 'coop' ? t(alive ? 'vivo' : sp ? '👻 fantasma' : 'se fue') : `${'★'.repeat(wins)}${'☆'.repeat(Math.max(0, (this.target || 0) - wins))}`;
       if (this.paint) {
         // Pintabombas: porcentaje pintado (del jugador o de su equipo)
         const total = this.paintScores.reduce((a, b) => a + b, 0) || 1;
@@ -758,21 +768,21 @@ export class ClientGame {
     }
     // estadísticas propias
     const m = this.meSrv;
-    if (this.spectator || !m) { this.setHtml('hud-stats', '<span class="stat wide">👀 Espectador — entras en la siguiente partida</span>'); return; }
+    if (this.spectator || !m) { this.setHtml('hud-stats', `<span class="stat wide">${t('👀 Espectador — entras en la siguiente partida')}</span>`); return; }
     if (this.paint && !(m.flags & 1)) {
-      this.setHtml('hud-stats', `<span class="stat wide">🎨 Vuelves a pintar en <b>${m.respawn || 1}s</b>…</span>`);
+      this.setHtml('hud-stats', `<span class="stat wide">${t('🎨 Vuelves a pintar en <b>{n}s</b>…', { n: m.respawn || 1 })}</span>`);
       return;
     }
     if (m.flags & 2) {
       const ready = m.boo <= 0;
-      this.setHtml('hud-stats', `<span class="stat wide">👻 Fantasma · ${ready ? '<b>¡Susto listo!</b> toca a un vivo' : `susto en ${m.boo}s`} · cuidado: las explosiones y los escudos te espantan</span>`);
+      this.setHtml('hud-stats', `<span class="stat wide">${t('👻 Fantasma · {state} · cuidado: las explosiones y los escudos te espantan', { state: ready ? t('<b>¡Susto listo!</b> toca a un vivo') : t('susto en {n}s', { n: m.boo }) })}</span>`);
       return;
     }
     const sp = m.special ? ITEM_INFO[m.special] : null;
-    let html = `<span class="stat" title="Bombas">💣<b>${m.bombs}</b></span><span class="stat" title="Alcance">🔥<b>${m.fire}</b></span><span class="stat" title="Velocidad">👟<b>${m.speedLvl}</b></span>`;
-    if (m.flags & 32) html += '<span class="stat" title="Patada">🦵</span>';
-    if (m.flags & 64) html += '<span class="stat" title="Fuego perforante">☄️</span>';
-    if (m.flags & 8) html += '<span class="stat" title="Escudo">🛡️</span>';
+    let html = `<span class="stat" title="${t('Bombas')}">💣<b>${m.bombs}</b></span><span class="stat" title="${t('Alcance')}">🔥<b>${m.fire}</b></span><span class="stat" title="${t('Velocidad')}">👟<b>${m.speedLvl}</b></span>`;
+    if (m.flags & 32) html += `<span class="stat" title="${t('Patada')}">🦵</span>`;
+    if (m.flags & 64) html += `<span class="stat" title="${t('Fuego perforante')}">☄️</span>`;
+    if (m.flags & 8) html += `<span class="stat" title="${t('Escudo')}">🛡️</span>`;
     if (sp) html += `<span class="stat special" title="${sp.desc}">${sp.icon}${m.special === 'banana' ? `<b>×${m.charges}</b>` : ''}<small>E</small></span>`;
     if (m.curse) html += `<span class="stat cursed" title="${CURSE_INFO[m.curse].name}">${CURSE_INFO[m.curse].icon}<b>${m.curseT}s</b></span>`;
     this.setHtml('hud-stats', html);

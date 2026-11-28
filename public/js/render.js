@@ -5,6 +5,8 @@ import {
 } from '/shared/constants.js';
 import { drawFrijolito, drawBomb, drawItem, drawEnemy, shade } from './draw.js';
 import { drawIcon, EMOTE_ICONS } from './icons.js';
+import { t } from './i18n.js';
+import { prefs } from './prefs.js';
 
 export const TS = 48;
 
@@ -288,7 +290,7 @@ export class Renderer {
         ctx.fillStyle = light; ctx.fillRect(px + 5, py + 5, TS - 10, 6);
         ctx.fillStyle = '#c4a46b'; ctx.fillRect(px + TS / 2 - 4, py + 5, 8, TS - 12);
         ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.font = "900 9px Nunito, sans-serif"; ctx.textAlign = 'center';
-        ctx.fillText('FRÁGIL', px + TS / 2, py + TS / 2 + 10);
+        ctx.fillText(t('FRÁGIL'), px + TS / 2, py + TS / 2 + 10);
       }
     } else if (st === 'snow') {
       ctx.fillStyle = dark; ctx.beginPath(); ctx.roundRect(px + 3, py + 4, TS - 6, TS - 8, 10); ctx.fill();
@@ -367,6 +369,7 @@ export class Renderer {
     ctx.fillStyle = this.theme.bg;
     ctx.fillRect(0, 0, this.cv.width, this.cv.height);
     let sx = 0, sy = 0;
+    if (!prefs.shake || prefs.reduceMotion) this.shake = 0;
     if (this.shake > 0.05) {
       sx = (Math.random() - 0.5) * this.shake;
       sy = (Math.random() - 0.5) * this.shake;
@@ -374,7 +377,7 @@ export class Renderer {
     } else this.shake = 0;
     ctx.setTransform(k, 0, 0, k, sx * k, sy * k);
     // Barco: la escena se inclina suavemente cuando hay ola
-    this.tiltAngle += ((v.tiltTarget || 0) - this.tiltAngle) * 0.06;
+    this.tiltAngle += ((prefs.reduceMotion ? 0 : v.tiltTarget || 0) - this.tiltAngle) * 0.06;
     if (Math.abs(this.tiltAngle) > 0.0005) {
       const cx = (this.W * TS) / 2, cy = (this.H * TS) / 2;
       ctx.translate(cx, cy); ctx.rotate(this.tiltAngle); ctx.translate(-cx, -cy);
@@ -540,7 +543,7 @@ export class Renderer {
     for (const p of v.players) {
       if (p.hidden) continue;
       const lx = p.x * TS, ly = p.y * TS - TS * (p.ghost ? 0.78 : 0.68);
-      if (p.label && (!v.dark || p.me || p.lit)) {
+      if (p.label && (p.me || prefs.names) && (!v.dark || p.me || p.lit)) {
         ctx.font = "800 11px Nunito, sans-serif";
         const w = ctx.measureText(p.name).width + 12;
         ctx.fillStyle = p.me ? 'rgba(255,212,59,.95)' : 'rgba(20,20,35,.66)';
@@ -563,7 +566,7 @@ export class Renderer {
       ctx.fillStyle = '#ffd43b'; ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x * TS - 10, a - 12); ctx.lineTo(x * TS + 10, a - 12); ctx.lineTo(x * TS, a); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.font = "14px 'Lilita One', sans-serif"; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 3;
-      ctx.strokeText('¡TÚ!', x * TS, a - 17); ctx.fillText('¡TÚ!', x * TS, a - 17);
+      ctx.strokeText(t('¡TÚ!'), x * TS, a - 17); ctx.fillText(t('¡TÚ!'), x * TS, a - 17);
     }
     if (v.sudden) {
       ctx.fillStyle = `rgba(255,0,60,${0.06 + Math.sin(t * 4) * 0.04})`;

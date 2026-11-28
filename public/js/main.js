@@ -10,6 +10,8 @@ import { ClientGame } from './client-game.js';
 import { audio } from './audio.js';
 import { drawFrijolito, renderAvatar, drawBomb } from './draw.js';
 import { emo, ico, hydrateEmoji, iconURL, EMOTE_ICONS } from './icons.js';
+import { t, setLang, getLang, detectLang, onLang, LANGS } from './i18n.js';
+import { prefs, setPref } from './prefs.js';
 import {
   COLORS, HATS, EYES, BOMBS, BODIES, PATTERNS, BOOMS, loadProfile, saveProfile, levelInfo, titleFor, xpFromMatch, awards, unlocksAt,
 } from './profile.js';
@@ -39,6 +41,12 @@ audio.musicOn = app.profile.music !== false;
 // ---------------- Red ----------------
 const net = new Net({
   onStatus(st) {
+    statusFn(st);
+  },
+  onMessage: handle,
+});
+net.onStatus = statusFn;
+function statusFn(st) {
     const el = $('conn-status');
     const txt = {
       connecting: '⏳ Conectando con el servidor… (si estaba dormido puede tardar ~1 min)',
@@ -46,12 +54,11 @@ const net = new Net({
       online: '🟢 Conectado',
       offline: '🔴 Sin conexión, reintentando…',
     }[st];
-    el.innerHTML = emo(txt);
+    app.connState = st;
+    el.innerHTML = emo(t(txt));
     el.className = 'conn ' + st;
     document.body.classList.toggle('offline', st !== 'online');
-  },
-  onMessage: handle,
-});
+}
 
 function hello() {
   net.send({ t: 'hello', name: app.profile.name, look: app.profile.look, level: levelInfo(app.profile.xp).lvl });
@@ -90,10 +97,10 @@ function handle(m) {
       if (app.screen === 'game' && app.game && !m.system) app.game.addFeed(`💬 <b style="color:${esc(m.color || '#fff')}">${esc(m.from)}</b>: ${esc(m.text)}`);
       break;
     case 'error':
-      toast(m.msg, 'bad');
+      toast(t(m.msg), 'bad');
       break;
     case 'kicked':
-      toast('El anfitrión te ha echado de la sala 😢', 'bad');
+      toast(t('El anfitrión te ha echado de la sala 😢'), 'bad');
       goHome();
       break;
     case 'left':
@@ -148,9 +155,9 @@ function renderHome() {
   $('home-lvl').textContent = li.lvl;
   $('home-title').textContent = titleFor(li.lvl);
   $('home-xp').style.width = li.need ? `${(li.into / li.need) * 100}%` : '100%';
-  $('home-xptext').textContent = li.need ? `${li.into} / ${li.need} XP` : 'Nivel máximo';
-  const t = app.profile.totals;
-  $('home-totals').innerHTML = emo(`🎮 ${t.matches} partidas · 🏆 ${t.wins} victorias · 🎯 ${t.kills} eliminaciones · 🤦 ${t.suicides} autobombazos`);
+  $('home-xptext').textContent = li.need ? `${li.into} / ${li.need} XP` : t('Nivel máximo');
+  const tot = app.profile.totals;
+  $('home-totals').innerHTML = emo(t('🎮 {m} partidas · 🏆 {w} victorias · 🎯 {k} eliminaciones · 🤦 {s} autobombazos', { m: tot.matches, w: tot.wins, k: tot.kills, s: tot.suicides }));
 }
 
 $('inp-name').addEventListener('change', (e) => {
@@ -162,7 +169,7 @@ $('btn-create').onclick = () => { audio.unlock(); audio.play('ui'); net.send({ t
 $('btn-join').onclick = () => {
   audio.unlock();
   const code = cleanCode($('inp-code').value);
-  if (code.length !== 6) return toast('El código de sala tiene 6 letras y números', 'bad');
+  if (code.length !== 6) return toast(t('El código de sala tiene 6 letras y números'), 'bad');
   net.send({ t: 'join', code });
 };
 $('inp-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
@@ -188,7 +195,7 @@ function renderLobby() {
     const el = document.createElement('div');
     if (!p) {
       el.className = 'slot empty';
-      el.innerHTML = '<div class="slot-empty">Esperando<br>Frijolito…</div>';
+      el.innerHTML = `<div class="slot-empty">${t('Esperando<br>Frijolito…')}</div>`;
     } else {
       el.className = 'slot' + (p.id === app.myId ? ' me' : '') + (p.ready || p.id === r.hostId ? ' ready' : '');
       const team = nTeams ? TEAMS[p.team % nTeams] : null;
@@ -197,10 +204,10 @@ function renderLobby() {
       el.innerHTML = `
         <canvas class="slot-av" data-i="${i}"></canvas>
         <div class="slot-name">${p.id === r.hostId ? '👑 ' : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}</div>
-        <div class="slot-lvl">Nv ${p.level} · ${esc(titleFor(p.level))}</div>
-        <div class="slot-state">${p.id === r.hostId ? 'Anfitrión' : p.ready ? '✅ Listo' : '⏳ Preparándose'}</div>
-        ${team ? `<button class="slot-team" data-id="${p.id}" data-team="${p.team}" ${canMove ? '' : 'disabled'} title="${canMove ? 'Cambiar de equipo' : ''}">🚩 Equipo ${team.name}</button>` : ''}
-        ${isHost && p.id !== app.myId ? `<button class="slot-kick" data-id="${p.id}" title="Echar">✕</button>` : ''}`;
+        <div class="slot-lvl">${t('Nv {n}', { n: p.level })} · ${esc(titleFor(p.level))}</div>
+        <div class="slot-state">${t(p.id === r.hostId ? 'Anfitrión' : p.ready ? '✅ Listo' : '⏳ Preparándose')}</div>
+        ${team ? `<button class="slot-team" data-id="${p.id}" data-team="${p.team}" ${canMove ? '' : 'disabled'} title="${canMove ? t('Cambiar de equipo') : ''}">${t('🚩 Equipo {name}', { name: team.name })}</button>` : ''}
+        ${isHost && p.id !== app.myId ? `<button class="slot-kick" data-id="${p.id}" title="${t('Echar')}">✕</button>` : ''}`;
       if (team) el.classList.add('team');
     }
     slots.appendChild(el);
@@ -213,21 +220,21 @@ function renderLobby() {
   renderSettings(isHost);
   const me = r.players.find((p) => p.id === app.myId);
   $('btn-ready').classList.toggle('hidden', isHost);
-  $('btn-ready').innerHTML = emo(me?.ready ? '🙅 No estoy listo' : '✋ ¡Estoy listo!');
+  $('btn-ready').innerHTML = emo(t(me?.ready ? '🙅 No estoy listo' : '✋ ¡Estoy listo!'));
   $('btn-ready').classList.toggle('on', !!me?.ready);
   $('btn-start').classList.toggle('hidden', !isHost);
   $('btn-addbot').classList.toggle('hidden', !isHost || r.players.length >= MAX_PLAYERS);
   const ready = r.players.filter((p) => p.ready || p.id === r.hostId).length;
-  $('btn-start').innerHTML = emo(`🚀 Empezar (${ready}/${r.players.length} listos)`);
-  $('settings-note').textContent = isHost ? 'Tú mandas' : 'Solo el anfitrión los cambia';
+  $('btn-start').innerHTML = emo(t('🚀 Empezar ({r}/{n} listos)', { r: ready, n: r.players.length }));
+  $('settings-note').textContent = t(isHost ? 'Tú mandas' : 'Solo el anfitrión los cambia');
   $('lobby-ingame').classList.toggle('hidden', !r.inGame);
   hydrateEmoji($('player-slots'));
   hydrateEmoji($('settings'));
 }
 
 function seg(label, key, options, current, enabled) {
-  return `<div class="set-row"><div class="set-label">${label}</div><div class="seg">${options.map(([v, t]) =>
-    `<button class="seg-btn${String(v) === String(current) ? ' on' : ''}" data-k="${key}" data-v="${v}" ${enabled ? '' : 'disabled'}>${t}</button>`).join('')}</div></div>`;
+  return `<div class="set-row"><div class="set-label">${t(label)}</div><div class="seg">${options.map(([v, txt]) =>
+    `<button class="seg-btn${String(v) === String(current) ? ' on' : ''}" data-k="${key}" data-v="${v}" ${enabled ? '' : 'disabled'}>${t(String(txt))}</button>`).join('')}</div></div>`;
 }
 
 const CLASSIC_ITEMS = ['bomb', 'fire', 'speed', 'kick'];
@@ -240,17 +247,17 @@ function toggleGroup(label, key, info, off, enabled, presets, note = '') {
     const on = !off.includes(k);
     return `<button class="tog${on ? ' on' : ''}" data-tog="${key}" data-id="${k}" title="${esc(info[k].desc || info[k].name)}" ${enabled ? '' : 'disabled'}>${ico(k)}<span>${esc(info[k].name)}</span></button>`;
   }).join('');
-  const pre = presets.map(([p, t]) => `<button class="tog-preset" data-preset="${key}:${p}" ${enabled ? '' : 'disabled'}>${t}</button>`).join('');
-  return `<div class="set-row"><div class="set-label tog-head"><span>${label} <b>${onCount}/${ids.length}</b></span><span class="tog-presets">${pre}</span></div>
-    <div class="togs">${chips}</div>${note ? `<p class="set-hint">${note}</p>` : ''}</div>`;
+  const pre = presets.map(([p, txt]) => `<button class="tog-preset" data-preset="${key}:${p}" ${enabled ? '' : 'disabled'}>${t(txt)}</button>`).join('');
+  return `<div class="set-row"><div class="set-label tog-head"><span>${t(label)} <b>${onCount}/${ids.length}</b></span><span class="tog-presets">${pre}</span></div>
+    <div class="togs">${chips}</div>${note ? `<p class="set-hint">${t(note)}</p>` : ''}</div>`;
 }
 
 function renderSettings(isHost) {
   const s = app.room.settings;
   // Modo: tarjetas que explican en qué consiste cada uno
-  let html = `<div class="set-row"><div class="set-label">Modo de juego</div><div class="mode-cards">${Object.entries(MODES).map(([k, m]) =>
+  let html = `<div class="set-row"><div class="set-label">${t('Modo de juego')}</div><div class="mode-cards">${Object.entries(MODES).map(([k, m]) =>
     `<button class="mode-card${s.mode === k ? ' on' : ''}" data-k="mode" data-v="${k}" ${isHost ? '' : 'disabled'}><b>${m.icon} ${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></div>`;
-  html += `<div class="set-row"><div class="set-label">Mapa</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: 'Aleatorio', desc: 'Un mapa distinto cada ronda' }, ...MAPS].map((m) =>
+  html += `<div class="set-row"><div class="set-label">${t('Mapa')}</div><div class="maps">${[{ id: 'random', emoji: '🎲', name: t('Aleatorio'), desc: t('Un mapa distinto cada ronda') }, ...MAPS].map((m) =>
     `<button class="map-card${s.map === m.id ? ' on' : ''}" data-k="map" data-v="${m.id}" ${isHost ? '' : 'disabled'} title="${esc(m.desc)}"><span class="map-emoji">${m.emoji}</span><span>${esc(m.name)}</span></button>`).join('')}</div></div>`;
   const n = app.room.players.length;
   const big = s.size === 'big' || (s.size === 'auto' && n >= 5);
@@ -263,7 +270,7 @@ function renderSettings(isHost) {
   } else {
     html += seg('Oleadas', 'waves', [[3, '3'], [5, '5'], [8, '8 (maratón)']], s.waves, isHost);
   }
-  html += seg('Tamaño del mapa', 'size', [['auto', `🤖 Auto (${big ? 'grande' : 'normal'})`], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
+  html += seg('Tamaño del mapa', 'size', [['auto', t('🤖 Auto ({s})', { s: t(big ? 'grande' : 'normal') })], ['normal', 'Normal 17×13'], ['big', 'Grande 21×15'], ['xl', 'Extra grande 25×17']], s.size, isHost);
   html += seg('Ruleta de ronda', 'roulette', [['on', '🎰 Sorpresa en cada ronda'], ['off', 'Sin ruleta']], s.roulette || 'on', isHost);
   html += seg('Cantidad de objetos', 'items', [['normal', 'Normal'], ['lots', 'Muchos'], ['chaos', '🌪️ Caos']], s.items, isHost);
   const itemsOff = s.itemsOff || [], cursesOff = s.cursesOff || [];
@@ -279,9 +286,9 @@ function renderSettings(isHost) {
   let monsters;
   if (s.mode === 'coop') {
     const waves = +s.waves;
-    monsters = `👾 Con ${n} jugador${n === 1 ? '' : 'es'}: ${coopWaveCount(s.difficulty, n, 1)} monstruos en la 1ª oleada, ${coopWaveCount(s.difficulty, n, waves)} en la última y un jefe con ${bossHp(s.difficulty, n)} de vida.`;
+    monsters = t('👾 Con {n} {pl}: {a} monstruos en la 1ª oleada, {b} en la última y un jefe con {hp} de vida.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), a: coopWaveCount(s.difficulty, n, 1), b: coopWaveCount(s.difficulty, n, waves), hp: bossHp(s.difficulty, n) });
   } else if (s.enemies !== 'off') {
-    monsters = `👾 Con ${n} jugador${n === 1 ? "" : "es"}: ${versusEnemyCount(s.difficulty, n)} monstruos por ronda${d.respawn ? `, con refuerzos cada ${d.respawn}s` : ''}.`;
+    monsters = t('👾 Con {n} {pl}: {c} monstruos por ronda{r}.', { n, pl: t(n === 1 ? 'jugador' : 'jugadores'), c: versusEnemyCount(s.difficulty, n), r: d.respawn ? t(', con refuerzos cada {s}s', { s: d.respawn }) : '' });
   } else monsters = '';
   if (monsters) html += `<p class="set-hint">${monsters}</p>`;
   const mapInfo = MAPS.find((m) => m.id === s.map);
@@ -326,9 +333,9 @@ $('btn-start').onclick = () => { audio.unlock(); net.send({ t: 'start' }); };
 $('btn-copy').onclick = async () => {
   const url = `${location.origin}${location.pathname}?sala=${app.room.code}`;
   try {
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'BOMBAZO!', text: '¡Entra a mi sala de BOMBAZO!', url });
-    else { await navigator.clipboard.writeText(url); toast('🔗 Enlace copiado. ¡Pásaselo a tus amigos!'); }
-  } catch { prompt('Copia este enlace:', url); }
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'BOMBAZO!', text: t('¡Entra a mi sala de BOMBAZO!'), url });
+    else { await navigator.clipboard.writeText(url); toast(t('🔗 Enlace copiado. ¡Pásaselo a tus amigos!')); }
+  } catch { prompt(t('Copia este enlace:'), url); }
 };
 
 // chat
@@ -336,7 +343,7 @@ function addChat(m) {
   const log = $('chat-log');
   const el = document.createElement('div');
   el.className = 'chat-line' + (m.system ? ' sys' : '');
-  el.innerHTML = emo(m.system ? esc(m.text) : `<b style="color:${esc(m.color || '#fff')}">${esc(m.from)}:</b> ${esc(m.text)}`);
+  el.innerHTML = emo(m.system ? t(esc(m.text), Object.fromEntries(Object.entries(m.p || {}).map(([k, v]) => [k, esc(v)]))) : `<b style="color:${esc(m.color || '#fff')}">${esc(m.from)}:</b> ${esc(m.text)}`);
   log.appendChild(el);
   while (log.children.length > 80) log.firstChild.remove();
   log.scrollTop = log.scrollHeight;
@@ -349,7 +356,7 @@ $('chat-form').onsubmit = (e) => {
 };
 
 // ---------------- Juego ----------------
-$('hud-emotes').innerHTML = EMOTES.slice(0, 6).map((e, i) => `<button class="emote-btn" data-e="${i}" title="Tecla ${i + 1}">${ico(EMOTE_ICONS[i])}</button>`).join('');
+$('hud-emotes').innerHTML = EMOTES.slice(0, 6).map((e, i) => `<button class="emote-btn" data-e="${i}" title="${t('Tecla {n}', { n: i + 1 })}">${ico(EMOTE_ICONS[i])}</button>`).join('');
 for (const b of $('hud-emotes').querySelectorAll('button')) b.onclick = () => app.game?.sendEmote(+b.dataset.e);
 const syncAudioBtns = () => {
   $('btn-mute').innerHTML = ico(audio.sfxOn ? 'sound' : 'mute');
@@ -359,7 +366,7 @@ syncAudioBtns();
 $('btn-mute').onclick = () => { audio.sfxOn = !audio.sfxOn; app.profile.sound = audio.sfxOn; saveProfile(app.profile); syncAudioBtns(); };
 $('btn-music').onclick = () => { audio.musicOn = !audio.musicOn; app.profile.music = audio.musicOn; saveProfile(app.profile); syncAudioBtns(); };
 $('btn-quit').onclick = () => {
-  if (!confirm('¿Salir de la partida y de la sala?')) return;
+  if (!confirm(t('¿Salir de la partida y de la sala?'))) return;
   net.send({ t: 'leave' });
   goHome();
 };
@@ -368,11 +375,11 @@ function padName(gp) {
   const id = gp.id.toLowerCase();
   if (/dualsense|dualshock|playstation|054c/.test(id)) return 'PlayStation';
   if (/xbox|xinput|045e/.test(id)) return 'Xbox';
-  return 'genérico';
+  return t('genérico');
 }
 input.onPadChange = (gp, on) => {
   audio.play(on ? 'pick' : 'ui');
-  toast(on ? `🎮 Mando ${padName(gp)} conectado. ${padName(gp) === 'PlayStation' ? '✕ bomba · ○ especial' : 'A bomba · B especial'}` : '🎮 Mando desconectado');
+  toast(on ? t('🎮 Mando {name} conectado. {hint}', { name: padName(gp), hint: t(padName(gp) === 'PlayStation' ? '✕ bomba · ○ especial' : 'A bomba · B especial') }) : t('🎮 Mando desconectado'));
   document.body.classList.toggle('has-pad', input.hasPad());
   if (on) input.rumble(0.4, 0.4, 150);
 };
@@ -421,22 +428,22 @@ function showResults(summary) {
   const now = levelInfo(app.profile.xp);
 
   let title;
-  if (summary.mode === 'coop') title = summary.coop.result === 'win' ? '🏆 ¡Victoria en equipo!' : `💀 Derrota en la oleada ${summary.coop.wave}/${summary.coop.waves}`;
+  if (summary.mode === 'coop') title = summary.coop.result === 'win' ? t('🏆 ¡Victoria en equipo!') : t('💀 Derrota en la oleada {w}/{n}', { w: summary.coop.wave, n: summary.coop.waves });
   else {
     const w = summary.players.find((p) => p.id === summary.winnerId);
-    title = w ? (w.id === app.myId ? '🏆 ¡ERES EL CAMPEÓN!' : `🏆 ${esc(w.name)} es el campeón`) : '🤝 Nadie gana… ¡revancha!';
+    title = w ? (w.id === app.myId ? t('🏆 ¡ERES EL CAMPEÓN!') : t('🏆 {name} es el campeón', { name: esc(w.name) })) : t('🤝 Nadie gana… ¡revancha!');
     if (summary.teams) {
       const wt = summary.winnerTeam;
-      title = wt === null || wt === undefined ? '🤝 Empate entre equipos… ¡revancha!' : `🏆 ¡Gana el equipo ${TEAMS[wt].name}!`;
+      title = wt === null || wt === undefined ? t('🤝 Empate entre equipos… ¡revancha!') : t('🏆 ¡Gana el equipo {name}!', { name: TEAMS[wt].name });
     }
   }
-  const ranked = [...summary.players].sort((a, b) => b.stats.wins - a.stats.wins || b.stats.kills - a.stats.kills || b.stats.enemies - a.stats.enemies || a.stats.deaths - b.stats.deaths);
+  const ranked = [...summary.players].sort((a, b) => b.stats.wins - a.stats.wins || (summary.mode === 'paint' ? b.stats.paint - a.stats.paint : 0) || b.stats.kills - a.stats.kills || b.stats.enemies - a.stats.enemies || a.stats.deaths - b.stats.deaths);
   const rows = ranked.map((p, i) => `
     <div class="res-row${p.id === app.myId ? ' me' : ''}">
       <span class="res-pos">${['🥇', '🥈', '🥉'][i] || i + 1}</span>
       <canvas class="res-av" data-id="${p.id}"></canvas>
       <span class="res-name">${summary.teams ? `<i class="team-dot" style="background:${TEAMS[p.team]?.color}"></i>` : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}</span>
-      <span class="res-stats">${summary.mode === 'versus' ? `<b>★${p.stats.wins}</b>` : `<b>🌊${p.stats.waves}</b>`} · 🎯${p.stats.kills} · 💀${p.stats.deaths} · 👾${p.stats.enemies}</span>
+      <span class="res-stats">${summary.mode === 'coop' ? `<b>🌊${p.stats.waves}</b>` : `<b>★${p.stats.wins}</b>`}${summary.mode === 'paint' ? ` · 🎨${p.stats.paint}` : ''} · 🎯${p.stats.kills} · 💀${p.stats.deaths} · 👾${p.stats.enemies}</span>
     </div>`).join('');
   const aw = awards(summary).map(([icon, name, who, why]) => `<div class="award"><span class="aw-icon">${icon}</span><div><b>${name}</b><br>${esc(who)} <small>(${why})</small></div></div>`).join('');
   const levelUps = [];
@@ -444,11 +451,11 @@ function showResults(summary) {
   $('results-body').innerHTML = `
     <h2 class="res-title">${title}</h2>
     <div class="res-list">${rows}</div>
-    ${aw ? `<h3>Premios de la casa</h3><div class="awards">${aw}</div>` : ''}
-    ${me ? `<h3>Experiencia</h3>
-    <div class="xp-lines">${gained.lines.map(([l, v]) => `<div><span>${l}</span><b>+${v}</b></div>`).join('')}<div class="xp-total"><span>Total</span><b>+${gained.total} XP</b></div></div>
-    <div class="level res-level"><div class="lvl-badge">${now.lvl}</div><div class="lvl-info"><div>${esc(titleFor(now.lvl))}</div><div class="xpbar"><div id="res-xp" style="width:${prev.need ? (prev.into / prev.need) * 100 : 100}%"></div></div><small>${now.need ? `${now.into} / ${now.need} XP` : 'Nivel máximo'}</small></div></div>
-    ${now.lvl > prev.lvl ? `<div class="levelup">🎉 ¡Subes a nivel ${now.lvl}!<br>${levelUps.join('<br>')}</div>` : ''}` : ''}
+    ${aw ? `<h3>${t('Premios de la casa')}</h3><div class="awards">${aw}</div>` : ''}
+    ${me ? `<h3>${t('Experiencia')}</h3>
+    <div class="xp-lines">${gained.lines.map(([l, v]) => `<div><span>${l}</span><b>+${v}</b></div>`).join('')}<div class="xp-total"><span>${t('Total')}</span><b>+${gained.total} XP</b></div></div>
+    <div class="level res-level"><div class="lvl-badge">${now.lvl}</div><div class="lvl-info"><div>${esc(titleFor(now.lvl))}</div><div class="xpbar"><div id="res-xp" style="width:${prev.need ? (prev.into / prev.need) * 100 : 100}%"></div></div><small>${now.need ? `${now.into} / ${now.need} XP` : t('Nivel máximo')}</small></div></div>
+    ${now.lvl > prev.lvl ? `<div class="levelup">${t('🎉 ¡Subes a nivel {n}!', { n: now.lvl })}<br>${levelUps.join('<br>')}</div>` : ''}` : ''}
   `;
   hydrateEmoji($('results-body'));
   $('modal-results').classList.remove('hidden');
@@ -485,7 +492,7 @@ function renderCustom() {
     const on = draft[customTab] === o.id;
     return `<button class="opt${on ? ' on' : ''}${locked ? ' locked' : ''}" data-id="${o.id}" ${locked ? 'disabled' : ''}>
       ${customTab === 'color' ? `<span class="swatch" style="background:${o.id}"></span>` : `<canvas class="opt-cv" data-id="${o.id}"></canvas>`}
-      <span class="opt-name">${o.name}</span>${locked ? `<span class="opt-lock">🔒 Nv ${o.lvl}</span>` : ''}</button>`;
+      <span class="opt-name">${o.name}</span>${locked ? `<span class="opt-lock">🔒 ${t('Nv {n}', { n: o.lvl })}</span>` : ''}</button>`;
   }).join('');
   hydrateEmoji(grid);
   for (const b of grid.querySelectorAll('.opt:not(.locked)')) {
@@ -628,5 +635,96 @@ function applyIcons() {
   if (fav) fav.href = iconURL('bomb', 32);
   renderHome();
 }
+
+// ---------------- Ajustes ----------------
+function applyPrefs() {
+  audio.setVolumes(prefs.master, prefs.sfx, prefs.music);
+  input.vibration = prefs.vibration;
+  $('ping').classList.toggle('hidden', !prefs.ping);
+  document.body.classList.toggle('reduce-motion', !!prefs.reduceMotion);
+}
+
+function prefRow(label, control, hint = '') {
+  return `<div class="pref-row"><div><b>${t(label)}</b>${hint ? `<small>${t(hint)}</small>` : ''}</div><div>${control}</div></div>`;
+}
+const prefSwitch = (k) => `<button class="switch${prefs[k] ? ' on' : ''}" data-pref="${k}" role="switch" aria-checked="${!!prefs[k]}"><i></i><span>${t(prefs[k] ? 'Sí' : 'No')}</span></button>`;
+const prefSlider = (k) => `<input type="range" min="0" max="100" step="5" value="${prefs[k]}" data-range="${k}"><output>${prefs[k]}</output>`;
+
+function renderPrefs() {
+  $('prefs-title').innerHTML = emo(`⚙️ ${t('Ajustes')}`);
+  $('btn-prefs-close').textContent = t('Cerrar');
+  const langs = Object.entries(LANGS).map(([k, name]) => `<button class="seg-btn${getLang() === k ? ' on' : ''}" data-lang="${k}">${name}</button>`).join('');
+  $('prefs-body').innerHTML = `
+    <section class="pref-sec"><h3>🌍 ${t('Idioma')}</h3><div class="seg">${langs}</div></section>
+    <section class="pref-sec"><h3>🔊 ${t('Sonido')}</h3>
+      ${prefRow('Volumen general', prefSlider('master'))}
+      ${prefRow('Efectos', prefSlider('sfx'))}
+      ${prefRow('Música', prefSlider('music'))}
+    </section>
+    <section class="pref-sec"><h3>🖥️ ${t('Pantalla')}</h3>
+      ${prefRow('Temblor de pantalla', prefSwitch('shake'))}
+      ${prefRow('Partículas', `<div class="seg"><button class="seg-btn${prefs.particles === 'full' ? ' on' : ''}" data-part="full">${t('Completas')}</button><button class="seg-btn${prefs.particles === 'reduced' ? ' on' : ''}" data-part="reduced">${t('Reducidas')}</button></div>`)}
+      ${prefRow('Reducir movimiento', prefSwitch('reduceMotion'), 'Menos destellos, temblores y partículas')}
+      ${prefRow('Nombres sobre los jugadores', prefSwitch('names'))}
+      ${prefRow('Marcar mi casilla', prefSwitch('myTile'))}
+      ${prefRow('Mostrar ping', prefSwitch('ping'))}
+    </section>
+    <section class="pref-sec"><h3>🎮 ${t('Controles')}</h3>
+      ${prefRow('Vibración del mando', prefSwitch('vibration'))}
+      ${prefRow('Pantalla completa', `<button class="btn small" id="btn-fullscreen">${t(document.fullscreenElement ? 'Salir' : 'Entrar')}</button>`)}
+    </section>
+    <p class="muted small-note">${t('Los ajustes se guardan en este navegador.')}</p>`;
+  hydrateEmoji($('prefs-body'));
+  hydrateEmoji($('prefs-title'));
+  const body = $('prefs-body');
+  for (const b of body.querySelectorAll('[data-lang]')) b.onclick = () => { audio.play('ui'); setPref('lang', b.dataset.lang); setLang(b.dataset.lang); };
+  for (const b of body.querySelectorAll('[data-pref]')) b.onclick = () => { audio.play('ui'); setPref(b.dataset.pref, !prefs[b.dataset.pref]); applyPrefs(); renderPrefs(); };
+  for (const b of body.querySelectorAll('[data-part]')) b.onclick = () => { audio.play('ui'); setPref('particles', b.dataset.part); renderPrefs(); };
+  for (const r of body.querySelectorAll('[data-range]')) {
+    r.oninput = () => { r.nextElementSibling.textContent = r.value; setPref(r.dataset.range, +r.value); applyPrefs(); };
+    r.onchange = () => audio.play('pick');
+  }
+  const fs = $('btn-fullscreen');
+  if (fs) fs.onclick = async () => {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* sin permiso */ }
+    setTimeout(renderPrefs, 200);
+  };
+}
+function openPrefs() { audio.unlock(); renderPrefs(); $('modal-prefs').classList.remove('hidden'); }
+for (const id of ['btn-prefs', 'btn-prefs-lobby', 'btn-prefs-game']) $(id).onclick = openPrefs;
+$('btn-prefs-close').onclick = () => $('modal-prefs').classList.add('hidden');
+
+// ---------------- Versión de la build ----------------
+let build = null;
+async function loadBuild() {
+  try { build = await (await fetch('/version', { cache: 'no-store' })).json(); } catch { build = null; }
+  renderBuild();
+}
+function renderBuild() {
+  if (!build) return;
+  const d = new Date(build.date);
+  const date = isNaN(d) ? '' : d.toLocaleString(getLang() === 'es' ? 'es-ES' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  $('build-tag').textContent = `BOMBAZO! v${build.version}${build.commit ? ` · ${build.commit}` : ''}${date ? ` · ${date}` : ''}${build.env === 'local' ? ' · local' : ''}`;
+  $('build-tag').title = 'Build';
+}
+
+// ---------------- Idioma ----------------
+onLang(() => {
+  hydrateEmoji(document.body);
+  renderHome();
+  renderBuild();
+  if (app.connState) net.onStatus?.(app.connState);
+  if (app.screen === 'lobby') renderLobby();
+  if (!$('modal-prefs').classList.contains('hidden')) renderPrefs();
+  if (!$('modal-help').classList.contains('hidden')) openHelp();
+  if (!$('modal-custom').classList.contains('hidden')) renderCustom();
+  $('hud-emotes').innerHTML = EMOTES.slice(0, 6).map((e, i) => `<button class="emote-btn" data-e="${i}" title="${t('Tecla {n}', { n: i + 1 })}">${ico(EMOTE_ICONS[i])}</button>`).join('');
+  for (const b of $('hud-emotes').querySelectorAll('button')) b.onclick = () => app.game?.sendEmote(+b.dataset.e);
+  syncAudioBtns();
+});
+
+setLang(prefs.lang || detectLang());
+applyPrefs();
 applyIcons();
+loadBuild();
 document.fonts?.ready.then(applyIcons);
